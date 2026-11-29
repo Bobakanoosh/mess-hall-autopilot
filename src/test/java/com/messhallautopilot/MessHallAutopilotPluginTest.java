@@ -1,13 +1,13 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
 import net.runelite.client.RuneLite;
 import net.runelite.client.externalplugins.ExternalPluginManager;
 
-public class ZeahMessPluginTest
+public class MessHallAutopilotPluginTest
 {
 	public static void main(String[] args) throws Exception
 	{
-		ExternalPluginManager.loadBuiltin(ZeahMessPlugin.class);
+		ExternalPluginManager.loadBuiltin(MessHallAutopilotPlugin.class);
 		RuneLite.main(args);
 	}
 }

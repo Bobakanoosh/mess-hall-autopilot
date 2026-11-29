@@ -14,17 +14,18 @@ repositories {
 }
 
 def runeLiteVersion = 'latest.release'
-def pluginMainClass = 'com.zeahMess.ZeahMessPluginTest'
+def pluginMainClass = 'com.messhallautopilot.MessHallAutopilotPluginTest'
 
 dependencies {
 	compileOnly group: 'net.runelite', name:'client', version: runeLiteVersion
 
 	testImplementation 'junit:junit:4.12'
+	testImplementation 'org.mockito:mockito-core:4.11.0'
 	testImplementation group: 'net.runelite', name:'client', version: runeLiteVersion
 	testImplementation group: 'net.runelite', name:'jshell', version: runeLiteVersion
 }
 
-group = 'com.zeahMess'
+group = 'com.messhallautopilot'
 
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
