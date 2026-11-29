@@ -504,4 +504,52 @@ public class MessPlannerTest
 		inv();
 		assertEquals(MessState.IDLE, planner.upcoming(planner.next()));
 	}
+
+	@Test
+	public void oneKnifeIsEnoughPartwayThrough()
+	{
+		bars = bars(100, 200, 300);
+		take(1, MessState.GET_KNIFE, HOSIDIUS_SERVERY_UNCOOKED_PIZZA, 13, HOSIDIUS_SERVERY_PINEAPPLE, 13);
+		assertEquals(MessState.COOK, planner.upcoming(MessState.GET_KNIFE));
+	}
+
+	@Test
+	public void oneBowlShortIsCloseEnough()
+	{
+		step(MessState.FILL_BOWLS, BOWL_EMPTY, 13);
+		planner.reset();
+		step(MessState.GET_BOWLS, BOWL_EMPTY, 12);
+	}
+
+	@Test
+	public void upcomingWhenFlourWasTakenFirst()
+	{
+		inv();
+		step(MessState.FILL_BOWLS, BOWL_EMPTY, 14, HOSIDIUS_SERVERY_POT_FLOUR, 14);
+		assertEquals(MessState.RETURN_BOWLS, planner.upcoming(MessState.FILL_BOWLS));
+	}
+
+	@Test
+	public void upcomingWhileCookingStewMeat()
+	{
+		bars = bars(100, 300, 200);
+		inv();
+		step(MessState.COOK_MEAT, BOWL_WATER, 14, HOSIDIUS_SERVERY_RAW_MEAT, 14);
+		assertEquals(MessState.GET_POTATO, planner.upcoming(MessState.COOK_MEAT));
+		step(MessState.COOK_MEAT, HOSIDIUS_SERVERY_RAW_MEAT, 14);
+		assertEquals(MessState.GET_BOWLS, planner.upcoming(MessState.COOK_MEAT));
+		step(MessState.COOK_MEAT, HOSIDIUS_SERVERY_POTATOWATER, 14, HOSIDIUS_SERVERY_RAW_MEAT, 14);
+		assertEquals(MessState.COOK, planner.upcoming(MessState.COOK_MEAT));
+	}
+
+	@Test
+	public void spareWaterFromTheLastBatchDoesNotLock()
+	{
+		inv(HOSIDIUS_SERVERY_MEAT_PIE, 13, BOWL_WATER, 2);
+		inv(BOWL_WATER, 2);
+		assertEquals(Dish.MEAT_PIE, planner.getDish());
+		bars = bars(0, 1000, 0);
+		inv(BOWL_WATER, 2);
+		assertEquals(Dish.STEW, planner.getDish());
+	}
 }

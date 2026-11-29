@@ -14,8 +14,8 @@ class MessPlanner
 	private static final int INVENTORY_SIZE = 28;
 	/** Suggested when filling the inventory takes no more than is needed anyway. */
 	static final int TAKE_ALL = 50;
-	/** Another dish must lead by this much (2% appreciation or 2 XP) before an unstarted dish is swapped out. */
-	static final int SWITCH_MARGIN = 20;
+	/** Lead (2% appreciation or 2 XP) another dish needs to replace one that is not started. */
+	private static final int SWITCH_MARGIN = 20;
 
 	private Map<Integer, Integer> items = Map.of();
 	/** Surplus from the previous batch (e.g. shells whose meat burnt). Never ties us to a dish. */
@@ -51,10 +51,10 @@ class MessPlanner
 	}
 
 	/**
-	 * @param newItems     inventory item id to number of slots
-	 * @param scores       higher is better; null when appreciation is not known yet
-	 * @param level        Cooking level; dishes above it are not chosen automatically
-	 * @param forced       dish picked by the user, or null to choose by score
+	 * @param newItems inventory item id to number of slots
+	 * @param scores   higher is better; null when appreciation is not known yet
+	 * @param level    Cooking level; dishes above it are not chosen automatically
+	 * @param forced   dish picked by the user, or null to choose by score
 	 */
 	void update(Map<Integer, Integer> newItems, Map<Dish, Integer> scores, int level, Dish forced)
 	{
@@ -62,7 +62,6 @@ class MessPlanner
 		items = newItems;
 
 		leftovers.replaceAll((id, count) -> Math.min(count, count(id)));
-		leftovers.values().removeIf(count -> count == 0);
 		leftoverEmpty = Math.min(leftoverEmpty, count(ItemID.BOWL_EMPTY));
 		leftoverWater = Math.min(leftoverWater, count(ItemID.BOWL_WATER));
 
@@ -149,7 +148,7 @@ class MessPlanner
 				best = d;
 			}
 		}
-		// With spare bowls from the last batch, small drifts in the bars must not flip the suggestion back and forth
+		// With spare bowls from the last batch, small drifts in the bars must not flip the suggestion
 		boolean hasBowls = has(ItemID.BOWL_EMPTY) || has(ItemID.BOWL_WATER);
 		if (best != null && dish != null && dish.level <= level && hasBowls
 			&& scores.get(best) - scores.get(dish) < SWITCH_MARGIN)
@@ -212,10 +211,6 @@ class MessPlanner
 				? e.getValue()
 				: leftovers.getOrDefault(e.getKey(), 0))
 			.sum();
-		if (dish == Dish.PINEAPPLE_PIZZA && !has(ItemID.KNIFE))
-		{
-			blocked++;
-		}
 		return Math.max(1, (INVENTORY_SIZE - blocked) / 2);
 	}
 
@@ -229,7 +224,8 @@ class MessPlanner
 				// A second knife fills the odd slot, so that 50 can be taken at every later step
 				return hasPieces(dish) ? 1 : 2;
 			case GET_BOWLS:
-				int cooked = dish == Dish.STEW ? count(ItemID.HOSIDIUS_SERVERY_COOKED_MEAT) : 0;
+				int cooked = dish == Dish.STEW && hasNew(ItemID.HOSIDIUS_SERVERY_COOKED_MEAT)
+					? count(ItemID.HOSIDIUS_SERVERY_COOKED_MEAT) : 0;
 				needed = (cooked > 0 ? cooked : batchSize())
 					- count(ItemID.BOWL_EMPTY) - count(ItemID.BOWL_WATER);
 				break;
@@ -258,6 +254,17 @@ class MessPlanner
 		}
 		int free = INVENTORY_SIZE - items.values().stream().mapToInt(Integer::intValue).sum();
 		return free <= needed ? TAKE_ALL : Math.max(1, needed);
+	}
+
+	boolean hasItems()
+	{
+		return !items.isEmpty();
+	}
+
+	/** Whether the player has started on a step that repeatedly combines two items. */
+	boolean isRepeatBegun(MessState step)
+	{
+		return hasNew(step.repeatProduct());
 	}
 
 	MessState next()
@@ -293,7 +300,7 @@ class MessPlanner
 			case GET_KNIFE:
 				return hasPieces(dish) ? MessState.COOK : MessState.GET_BOWLS;
 			case GET_BOWLS:
-				return dish == Dish.STEW && !has(ItemID.HOSIDIUS_SERVERY_COOKED_MEAT)
+				return dish == Dish.STEW && !hasNew(ItemID.HOSIDIUS_SERVERY_COOKED_MEAT)
 					? MessState.GET_MEAT : MessState.FILL_BOWLS;
 			case FILL_BOWLS:
 				if (dish == Dish.STEW)
@@ -383,7 +390,8 @@ class MessPlanner
 			}
 			return has(ItemID.BOWL_EMPTY) ? MessState.RETURN_BOWLS : MessState.GET_DISHES;
 		}
-		if (has(ItemID.HOSIDIUS_SERVERY_PIE_SHELL) && has(ItemID.HOSIDIUS_SERVERY_COOKED_MEAT))
+		// A spare piece of meat from the last batch waits until there is fresh meat too
+		if (has(ItemID.HOSIDIUS_SERVERY_PIE_SHELL) && hasNew(ItemID.HOSIDIUS_SERVERY_COOKED_MEAT))
 		{
 			return MessState.FILL_PIE;
 		}
@@ -408,7 +416,7 @@ class MessPlanner
 		{
 			return MessState.COOK_MEAT;
 		}
-		if (has(ItemID.HOSIDIUS_SERVERY_COOKED_MEAT))
+		if (hasNew(ItemID.HOSIDIUS_SERVERY_COOKED_MEAT))
 		{
 			if (has(ItemID.HOSIDIUS_SERVERY_POTATOWATER))
 			{

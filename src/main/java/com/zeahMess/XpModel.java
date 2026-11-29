@@ -21,7 +21,7 @@ class XpModel
 
 	XpModel(Dish dish)
 	{
-		wikiXp = dish == Dish.PINEAPPLE_PIZZA ? 369 : dish == Dish.STEW ? 168 : 160;
+		wikiXp = dish.wikiXp;
 	}
 
 	void observe(double appreciation, double xp)

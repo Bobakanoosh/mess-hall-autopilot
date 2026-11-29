@@ -61,20 +61,16 @@ class ZeahMessOverlay extends Overlay
 			highlightObject(graphics, obj, state.hint(), config.currentStepColor());
 		}
 		highlightServeryIngredient(graphics, state.cupboardItem);
-		if (highlightPair(graphics, state))
+		if (!highlightPair(graphics, state))
 		{
-			return null;
+			// With an object to use, the hint is drawn over that instead
+			highlightInventoryItems(graphics, state.objectId == -1 ? state.hint() : null, state.inventoryItems);
 		}
-		highlightInventoryItems(graphics, state.objectId == -1 ? state.hint() : null, state.inventoryItems);
 		return null;
 	}
 
 	private void highlightObject(Graphics2D graphics, TileObject obj, String hint, Color color)
 	{
-		if (obj == null)
-		{
-			return;
-		}
 		Shape hull;
 		if (obj instanceof WallObject)
 		{
@@ -143,16 +139,14 @@ class ZeahMessOverlay extends Overlay
 		}
 
 		int[] slots = new int[widgets.length];
-		boolean begun = false;
 		for (int i = 0; i < widgets.length; i++)
 		{
 			slots[i] = widgets[i].getItemId();
-			begun |= slots[i] == state.repeatProduct();
 		}
 
 		SlotPair pair = SlotPair.find(slots, state.inventoryItems[0], state.inventoryItems[1]);
 		// Not worth rearranging once the player has started combining
-		if (pair == null || (begun && !pair.isAdjacent()))
+		if (pair == null || (plugin.isRepeatBegun() && !pair.isAdjacent()))
 		{
 			return false;
 		}

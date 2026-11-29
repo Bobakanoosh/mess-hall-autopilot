@@ -9,17 +9,14 @@ import java.util.Map;
 import java.util.Set;
 import javax.inject.Inject;
 import net.runelite.api.Client;
-import net.runelite.api.DecorativeObject;
 import net.runelite.api.GameState;
 import net.runelite.api.GameObject;
-import net.runelite.api.GroundObject;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
 import net.runelite.api.Skill;
 import net.runelite.api.Tile;
 import net.runelite.api.TileObject;
-import net.runelite.api.WallObject;
 import net.runelite.api.WorldType;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.DecorativeObjectDespawned;
@@ -27,9 +24,9 @@ import net.runelite.api.events.DecorativeObjectSpawned;
 import net.runelite.api.events.GameObjectDespawned;
 import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
 import net.runelite.api.events.GroundObjectDespawned;
 import net.runelite.api.events.GroundObjectSpawned;
-import net.runelite.api.events.GameTick;
 import net.runelite.api.events.WallObjectDespawned;
 import net.runelite.api.events.WallObjectSpawned;
 import net.runelite.api.gameval.InterfaceID;
@@ -61,6 +58,11 @@ public class ZeahMessPlugin extends Plugin
 		ObjectID.HOSIDIUS_SERVERY_MEAT,
 		ObjectID.HOSIDIUS_SERVERY_DEPOSIT);
 
+	/** Being away briefly, such as during a world hop, is not a new visit. */
+	private static final int NEW_VISIT_TICKS = 5;
+
+	private static final String CONFIG_GROUP = "zeah-mess-hall";
+
 	@Inject
 	private Client client;
 
@@ -82,11 +84,6 @@ public class ZeahMessPlugin extends Plugin
 	@Inject
 	private ConfigManager configManager;
 
-	/** Being away briefly, such as during a world hop, is not a new visit. */
-	private static final int NEW_VISIT_TICKS = 5;
-
-	private static final String CONFIG_GROUP = "zeah-mess-hall";
-
 	private final Map<Dish, XpModel> xpModels = new EnumMap<>(Dish.class);
 	private Map<Integer, Integer> lastItems;
 	private int lastXp;
@@ -99,6 +96,7 @@ public class ZeahMessPlugin extends Plugin
 	private int unusableLeftovers;
 	private MessState upcoming = MessState.IDLE;
 	private int takeAmount;
+	private boolean repeatBegun;
 	private boolean inMess;
 	/** Ticks since the player was last in the mess. */
 	private int ticksAway = NEW_VISIT_TICKS;
@@ -126,6 +124,11 @@ public class ZeahMessPlugin extends Plugin
 	int getTakeAmount()
 	{
 		return takeAmount;
+	}
+
+	boolean isRepeatBegun()
+	{
+		return repeatBegun;
 	}
 
 	int getUnusableLeftovers()
@@ -260,31 +263,36 @@ public class ZeahMessPlugin extends Plugin
 			log.debug("Entered the mess, HUD open: {}, inventory loaded: {}", hudOpen, inventory != null);
 		}
 		ticksAway = 0;
+		if (inventory == null && planner.hasItems())
+		{
+			// Still on its way after a world hop
+			return;
+		}
 
-		Map<Dish, Integer> before = appreciation;
 		Map<Integer, Integer> items = countSlots(inventory);
 		int xp = client.getSkillExperience(Skill.COOKING);
+		Map<Dish, Integer> before = appreciation;
 		appreciation = readAppreciation();
 		if (appreciation != null && !appreciation.equals(before))
 		{
 			log.debug("Appreciation {}", appreciation);
 		}
-		learnFromServe(before, items, xp - lastXp);
-		if (lastItems != null && xp > lastXp)
+
+		Serve serve = Serve.detect(lastItems, items, xp - lastXp);
+		if (serve != null)
 		{
-			for (Dish d : Dish.values())
-			{
-				int served = lastItems.getOrDefault(d.servedItem, 0) - items.getOrDefault(d.servedItem, 0);
-				if (served > 0)
-				{
-					pendingDrop.served(d, served);
-				}
-			}
+			pendingDrop.served(serve.dish, serve.count);
+			learn(serve, before, xp - lastXp);
 		}
-		Dish previousDish = planner.getDish();
 		lastItems = items;
 		lastXp = xp;
 
+		updatePlan(items);
+	}
+
+	private void updatePlan(Map<Integer, Integer> items)
+	{
+		Dish previousDish = planner.getDish();
 		planner.update(items, scores(),
 			client.getBoostedSkillLevel(Skill.COOKING), config.dishMode().dish);
 		if (planner.getDish() != previousDish)
@@ -294,6 +302,7 @@ public class ZeahMessPlugin extends Plugin
 		state = planner.next();
 		upcoming = planner.upcoming(state);
 		takeAmount = planner.takeAmount(state);
+		repeatBegun = planner.isRepeatBegun(state);
 		unusableLeftovers = planner.unusableLeftovers();
 	}
 
@@ -335,33 +344,22 @@ public class ZeahMessPlugin extends Plugin
 		return "xp-" + dish.name();
 	}
 
-	/** Records the XP per dish when serving is the only thing that changed the inventory. */
-	private void learnFromServe(Map<Dish, Integer> before, Map<Integer, Integer> items, int xpGained)
+	/** Records the experience per dish at the appreciation it was served at. */
+	private void learn(Serve serve, Map<Dish, Integer> before, int xpGained)
 	{
 		// Seasonal worlds multiply experience
-		if (before == null || appreciation == null || lastItems == null || xpGained <= 0
-			|| client.getWorldType().contains(WorldType.SEASONAL))
+		if (before == null || appreciation == null || client.getWorldType().contains(WorldType.SEASONAL))
 		{
 			return;
 		}
-		for (Dish d : Dish.values())
-		{
-			int served = lastItems.getOrDefault(d.servedItem, 0) - items.getOrDefault(d.servedItem, 0);
-			Map<Integer, Integer> othersBefore = new HashMap<>(lastItems);
-			Map<Integer, Integer> othersNow = new HashMap<>(items);
-			othersBefore.remove(d.servedItem);
-			othersNow.remove(d.servedItem);
-			if (served > 0 && othersBefore.equals(othersNow))
-			{
-				// Serving lowers the appreciation, so use the middle of the tick
-				double average = (before.get(d) + appreciation.get(d)) / 2000.0;
-				XpModel model = xpModels.get(d);
-				model.observe(average, (double) xpGained / served);
-				configManager.setConfiguration(CONFIG_GROUP, xpKey(d), model.save());
-				log.debug("Served {} {}, appreciation {} to {}, {} xp, sample {}",
-					served, d, before.get(d), appreciation.get(d), xpGained, model.samples());
-			}
-		}
+		// Another player's serve can move the meter within the same tick
+		int from = before.get(serve.dish);
+		int to = appreciation.get(serve.dish);
+		XpModel model = xpModels.get(serve.dish);
+		model.observe((from + to) / 2000.0, (double) xpGained / serve.count);
+		configManager.setConfiguration(CONFIG_GROUP, xpKey(serve.dish), model.save());
+		log.debug("Served {} {}, appreciation {} to {}, {} xp, sample {}",
+			serve.count, serve.dish, from, to, xpGained, model.samples());
 	}
 
 	int estimateXp(Dish dish, int dishAppreciation)
@@ -410,11 +408,13 @@ public class ZeahMessPlugin extends Plugin
 
 	private void trackObject(TileObject obj)
 	{
-		if (obj == null)
+		if (obj == null || !OBJECT_IDS.contains(obj.getId()))
 		{
 			return;
 		}
-		if (OBJECT_IDS.contains(obj.getId()))
+		// Sinks and ovens like these are found in other buildings too
+		WorldPoint location = obj.getWorldLocation();
+		if (MessArea.isNear(location.getX(), location.getY(), location.getPlane()))
 		{
 			objects.computeIfAbsent(obj.getId(), id -> new HashSet<>()).add(obj);
 		}
@@ -468,6 +468,7 @@ public class ZeahMessPlugin extends Plugin
 		unusableLeftovers = 0;
 		upcoming = MessState.IDLE;
 		takeAmount = 0;
+		repeatBegun = false;
 		ticksAway = NEW_VISIT_TICKS;
 		inMess = false;
 	}

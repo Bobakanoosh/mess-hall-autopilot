@@ -9,7 +9,7 @@ import net.runelite.api.gameval.ItemID;
  */
 enum Dish
 {
-	MEAT_PIE("Meat pie", ItemID.HOSIDIUS_SERVERY_MEAT_PIE, 20,
+	MEAT_PIE("Meat pie", ItemID.HOSIDIUS_SERVERY_MEAT_PIE, 20, 160,
 		Set.of(
 			ItemID.HOSIDIUS_SERVERY_PASTRY_DOUGH,
 			ItemID.HOSIDIUS_SERVERY_PIE_SHELL,
@@ -21,7 +21,7 @@ enum Dish
 			ItemID.HOSIDIUS_SERVERY_PIEDISH,
 			ItemID.HOSIDIUS_SERVERY_RAW_MEAT,
 			ItemID.HOSIDIUS_SERVERY_COOKED_MEAT)),
-	STEW("Stew", ItemID.HOSIDIUS_SERVERY_STEW, 25,
+	STEW("Stew", ItemID.HOSIDIUS_SERVERY_STEW, 25, 168,
 		Set.of(
 			ItemID.HOSIDIUS_SERVERY_MEATWATER,
 			ItemID.HOSIDIUS_SERVERY_POTATOWATER,
@@ -32,7 +32,7 @@ enum Dish
 			ItemID.HOSIDIUS_SERVERY_RAW_MEAT,
 			ItemID.HOSIDIUS_SERVERY_COOKED_MEAT,
 			ItemID.HOSIDIUS_SERVERY_POTATO)),
-	PINEAPPLE_PIZZA("Pineapple pizza", ItemID.HOSIDIUS_SERVERY_PINEAPPLE_PIZZA, 65,
+	PINEAPPLE_PIZZA("Pineapple pizza", ItemID.HOSIDIUS_SERVERY_PINEAPPLE_PIZZA, 65, 369,
 		Set.of(
 			ItemID.HOSIDIUS_SERVERY_PIZZA_BASE,
 			ItemID.HOSIDIUS_SERVERY_INCOMPLETE_PIZZA,
@@ -51,18 +51,21 @@ enum Dish
 	/** The finished item, which is also the item whose count is the dish's appreciation. */
 	final int servedItem;
 	final int level;
+	/** Average experience for serving one, according to the OSRS Wiki. */
+	final int wikiXp;
 	/** Items that only exist while making this dish. */
 	final Set<Integer> pieces;
 	/** Pieces that are ready to be cooked or finished. */
 	final Set<Integer> latePieces;
 	final Set<Integer> ingredients;
 
-	Dish(String displayName, int servedItem, int level, Set<Integer> pieces, Set<Integer> latePieces,
+	Dish(String displayName, int servedItem, int level, int wikiXp, Set<Integer> pieces, Set<Integer> latePieces,
 		Set<Integer> ingredients)
 	{
 		this.displayName = displayName;
 		this.servedItem = servedItem;
 		this.level = level;
+		this.wikiXp = wikiXp;
 		this.pieces = pieces;
 		this.latePieces = latePieces;
 		this.ingredients = ingredients;
