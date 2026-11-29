@@ -122,14 +122,67 @@ public class MessPlannerTest
 	}
 
 	@Test
-	public void bowlsAloneOnlySwitchOnAClearLead()
+	public void takingBowlsLocksTheDish()
 	{
-		inv(BOWL_WATER, 14);
+		inv();
+		bars = bars(0, 1000, 500);
+		step(MessState.FILL_BOWLS, BOWL_EMPTY, 14);
+		assertEquals(Dish.MEAT_PIE, planner.getDish());
+	}
+
+	/** Reported bug: the sink lost its highlight partway through because stew overtook pie. */
+	@Test
+	public void sinkStaysHighlightedUntilAllBowlsAreFilled()
+	{
+		inv(HOSIDIUS_SERVERY_MEAT_PIE, 14);
+		step(MessState.GET_BOWLS);
+		step(MessState.FILL_BOWLS, BOWL_EMPTY, 14);
+		bars = bars(318, 326, 100);
+		for (int filled = 1; filled < 14; filled++)
+		{
+			step(MessState.FILL_BOWLS, BOWL_EMPTY, 14 - filled, BOWL_WATER, filled);
+			assertEquals(Dish.MEAT_PIE, planner.getDish());
+			bars = bars(0, 1000, 100);
+		}
+		step(MessState.GET_FLOUR, BOWL_WATER, 14);
+	}
+
+	@Test
+	public void spareBowlsFromTheLastBatchDoNotLock()
+	{
+		inv(HOSIDIUS_SERVERY_MEAT_PIE, 13, BOWL_EMPTY, 2);
+		inv(BOWL_EMPTY, 2);
+		assertEquals(Dish.MEAT_PIE, planner.getDish());
 		bars = bars(300, 310, 100);
-		inv(BOWL_WATER, 14);
+		inv(BOWL_EMPTY, 2);
 		assertEquals(Dish.MEAT_PIE, planner.getDish());
 		bars = bars(300, 320, 100);
-		inv(BOWL_WATER, 14);
+		inv(BOWL_EMPTY, 2);
+		assertEquals(Dish.STEW, planner.getDish());
+		// Taking more commits to it
+		bars = bars(1000, 0, 0);
+		inv(BOWL_EMPTY, 14);
+		assertEquals(Dish.STEW, planner.getDish());
+	}
+
+	@Test
+	public void fillingSpareBowlsLocks()
+	{
+		inv(HOSIDIUS_SERVERY_MEAT_PIE, 13, BOWL_EMPTY, 14);
+		inv(BOWL_EMPTY, 14);
+		inv(BOWL_EMPTY, 13, BOWL_WATER, 1);
+		bars = bars(0, 1000, 0);
+		inv(BOWL_EMPTY, 13, BOWL_WATER, 1);
+		assertEquals(Dish.MEAT_PIE, planner.getDish());
+	}
+
+	@Test
+	public void changingTheDishSettingAppliesWhileHoldingBowls()
+	{
+		inv();
+		inv(BOWL_EMPTY, 14);
+		forced = Dish.STEW;
+		inv(BOWL_EMPTY, 14);
 		assertEquals(Dish.STEW, planner.getDish());
 	}
 

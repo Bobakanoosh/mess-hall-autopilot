@@ -91,6 +91,7 @@ public class ZeahMessPlugin extends Plugin
 	private Map<Integer, Integer> lastItems;
 	private int lastXp;
 	private final MessPlanner planner = new MessPlanner();
+	private final PendingDrop pendingDrop = new PendingDrop();
 	private final Map<Integer, Set<TileObject>> objects = new HashMap<>();
 	private MessState state = MessState.IDLE;
 	/** Null until the game has sent the appreciation levels. */
@@ -183,6 +184,7 @@ public class ZeahMessPlugin extends Plugin
 		{
 			inMess = false;
 			appreciation = null;
+			pendingDrop.clear();
 			lastItems = null;
 		}
 	}
@@ -240,10 +242,11 @@ public class ZeahMessPlugin extends Plugin
 	{
 		// Evaluated per tick rather than per container change, as serving updates the inventory and
 		// the appreciation separately
+		pendingDrop.tick();
 		ItemContainer inventory = client.getItemContainer(InventoryID.INV);
 		boolean hudOpen = client.getWidget(InterfaceID.HosidiusServeryHud.CONTENT) != null;
 		// The HUD is not always open yet when walking in
-		inMess = inventory != null && (hudOpen || isInBuilding());
+		inMess = hudOpen || isInBuilding();
 		if (!inMess)
 		{
 			lastItems = null;
@@ -254,7 +257,7 @@ public class ZeahMessPlugin extends Plugin
 		if (ticksAway >= NEW_VISIT_TICKS)
 		{
 			planner.enter();
-			log.debug("Entered the mess, HUD open: {}", hudOpen);
+			log.debug("Entered the mess, HUD open: {}, inventory loaded: {}", hudOpen, inventory != null);
 		}
 		ticksAway = 0;
 
@@ -267,11 +270,27 @@ public class ZeahMessPlugin extends Plugin
 			log.debug("Appreciation {}", appreciation);
 		}
 		learnFromServe(before, items, xp - lastXp);
+		if (lastItems != null && xp > lastXp)
+		{
+			for (Dish d : Dish.values())
+			{
+				int served = lastItems.getOrDefault(d.servedItem, 0) - items.getOrDefault(d.servedItem, 0);
+				if (served > 0)
+				{
+					pendingDrop.served(d, served);
+				}
+			}
+		}
+		Dish previousDish = planner.getDish();
 		lastItems = items;
 		lastXp = xp;
 
 		planner.update(items, scores(),
 			client.getBoostedSkillLevel(Skill.COOKING), config.dishMode().dish);
+		if (planner.getDish() != previousDish)
+		{
+			log.debug("Dish {} -> {}", previousDish, planner.getDish());
+		}
 		state = planner.next();
 		upcoming = planner.upcoming(state);
 		takeAmount = planner.takeAmount(state);
@@ -352,12 +371,17 @@ public class ZeahMessPlugin extends Plugin
 
 	private Map<Dish, Integer> scores()
 	{
-		if (appreciation == null || config.dishMode() != DishMode.BEST_XP)
+		if (appreciation == null)
 		{
-			return appreciation;
+			return null;
+		}
+		Map<Dish, Integer> settled = pendingDrop.settle(appreciation);
+		if (config.dishMode() != DishMode.BEST_XP)
+		{
+			return settled;
 		}
 		Map<Dish, Integer> result = new EnumMap<>(Dish.class);
-		appreciation.forEach((d, a) ->
+		settled.forEach((d, a) ->
 		{
 			// In tenths of XP. The knife costs pizzas one of the 14 that fit in an inventory.
 			double batch = d == Dish.PINEAPPLE_PIZZA ? 13 / 14.0 : 1;
@@ -366,9 +390,14 @@ public class ZeahMessPlugin extends Plugin
 		return result;
 	}
 
-	private static Map<Integer, Integer> countSlots(ItemContainer inventory)
+	/** The inventory is null until it is first sent, which never happens while it is empty. */
+	static Map<Integer, Integer> countSlots(ItemContainer inventory)
 	{
 		Map<Integer, Integer> result = new HashMap<>();
+		if (inventory == null)
+		{
+			return result;
+		}
 		for (Item item : inventory.getItems())
 		{
 			if (item.getId() != -1)
@@ -432,6 +461,7 @@ public class ZeahMessPlugin extends Plugin
 	private void reset()
 	{
 		planner.reset();
+		pendingDrop.clear();
 		lastItems = null;
 		state = MessState.IDLE;
 		appreciation = null;

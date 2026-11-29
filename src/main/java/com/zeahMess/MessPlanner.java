@@ -20,6 +20,9 @@ class MessPlanner
 	private Map<Integer, Integer> items = Map.of();
 	/** Surplus from the previous batch (e.g. shells whose meat burnt). Never ties us to a dish. */
 	private final Map<Integer, Integer> leftovers = new HashMap<>();
+	/** Bowls that were already there when the last batch was served. */
+	private int leftoverEmpty;
+	private int leftoverWater;
 	private Dish dish;
 	/** Until the first batch is served, the dish is picked by level instead of by score. */
 	private boolean firstBatch;
@@ -43,6 +46,8 @@ class MessPlanner
 		firstBatch = false;
 		items = Map.of();
 		leftovers.clear();
+		leftoverEmpty = 0;
+		leftoverWater = 0;
 	}
 
 	/**
@@ -58,6 +63,8 @@ class MessPlanner
 
 		leftovers.replaceAll((id, count) -> Math.min(count, count(id)));
 		leftovers.values().removeIf(count -> count == 0);
+		leftoverEmpty = Math.min(leftoverEmpty, count(ItemID.BOWL_EMPTY));
+		leftoverWater = Math.min(leftoverWater, count(ItemID.BOWL_WATER));
 
 		boolean served = false;
 		for (Dish d : Dish.values())
@@ -70,6 +77,8 @@ class MessPlanner
 			firstBatch = false;
 			leftovers.clear();
 			leftovers.putAll(items);
+			leftoverEmpty = count(ItemID.BOWL_EMPTY);
+			leftoverWater = count(ItemID.BOWL_WATER);
 			leftovers.remove(ItemID.BOWL_EMPTY);
 			leftovers.remove(ItemID.BOWL_WATER);
 			// Another dish that is already cooked or ready to cook is not a leftover
@@ -101,6 +110,11 @@ class MessPlanner
 		if (forced != null)
 		{
 			dish = forced;
+		}
+		else if (dish != null && dish.level <= level && hasNewBowls())
+		{
+			// Taking or filling bowls commits to the dish, as the next step differs between dishes
+			return;
 		}
 		else if (firstBatch)
 		{
@@ -135,7 +149,7 @@ class MessPlanner
 				best = d;
 			}
 		}
-		// While holding bowls, small drifts in the bars must not flip the suggestion back and forth
+		// With spare bowls from the last batch, small drifts in the bars must not flip the suggestion back and forth
 		boolean hasBowls = has(ItemID.BOWL_EMPTY) || has(ItemID.BOWL_WATER);
 		if (best != null && dish != null && dish.level <= level && hasBowls
 			&& scores.get(best) - scores.get(dish) < SWITCH_MARGIN)
@@ -143,6 +157,11 @@ class MessPlanner
 			return dish;
 		}
 		return best;
+	}
+
+	private boolean hasNewBowls()
+	{
+		return count(ItemID.BOWL_EMPTY) > leftoverEmpty || count(ItemID.BOWL_WATER) > leftoverWater;
 	}
 
 	private boolean hasPieces(Dish d)

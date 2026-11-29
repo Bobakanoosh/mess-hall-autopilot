@@ -12,8 +12,7 @@ The current step is cyan. The next place to go is light yellow, skipping steps t
 
 - Estimated experience per inventory decides between meat pie (20 Cooking), stew (25) and pineapple pizza (65). Dishes above your level are skipped, and ties go to the dish with more experience.
 - When you walk in, the first batch is the highest dish your Cooking level allows: pizza from 65, stew from 25, pie from 20.
-- The choice is re-evaluated after serving. Once you have taken ingredients it stays put until that batch is served.
-- While you only hold bowls, another dish must be clearly ahead before the suggestion changes.
+- The choice is re-evaluated after serving, allowing for the drop in appreciation as the soldiers eat. Once you take bowls or ingredients, it stays put until that batch is served.
 - If you start making something else, the plugin follows you.
 - The game's XP formula is not published. Estimates start from the wiki's averages and are corrected from your own serves, which are remembered. Time per batch is not considered.
 - The **Dish** setting can follow the highest appreciation instead, or lock the plugin to one dish.
