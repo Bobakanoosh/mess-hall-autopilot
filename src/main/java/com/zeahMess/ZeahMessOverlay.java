@@ -25,6 +25,7 @@ import net.runelite.client.ui.overlay.OverlayUtil;
 
 class ZeahMessOverlay extends Overlay
 {
+	static final Color UPCOMING = new Color(255, 255, 150);
 	private static final Color CYAN    = Color.CYAN;
 	private static final Color GREEN   = Color.GREEN;
 	private static final Color PURPLE  = Color.MAGENTA;
@@ -55,9 +56,18 @@ class ZeahMessOverlay extends Overlay
 		}
 
 		MessState state = plugin.getState();
+		// Skipped when the next step is at the same object, which is already highlighted
+		MessState upcoming = plugin.getUpcoming();
+		if (upcoming.objectId != state.objectId)
+		{
+			for (TileObject obj : plugin.getObjects(upcoming.objectId))
+			{
+				highlightObject(graphics, obj, null, UPCOMING);
+			}
+		}
 		for (TileObject obj : plugin.getObjects(state.objectId))
 		{
-			highlightObject(graphics, obj, state.hint());
+			highlightObject(graphics, obj, state.hint(), CYAN);
 		}
 		highlightServeryIngredient(graphics, state.cupboardItem);
 		if (highlightPair(graphics, state))
@@ -68,7 +78,7 @@ class ZeahMessOverlay extends Overlay
 		return null;
 	}
 
-	private void highlightObject(Graphics2D graphics, TileObject obj, String hint)
+	private void highlightObject(Graphics2D graphics, TileObject obj, String hint, Color color)
 	{
 		if (obj == null)
 		{
@@ -97,7 +107,7 @@ class ZeahMessOverlay extends Overlay
 		}
 		if (hull != null)
 		{
-			OverlayUtil.renderPolygon(graphics, hull, CYAN);
+			OverlayUtil.renderPolygon(graphics, hull, color);
 			drawHint(graphics, hull.getBounds(), hint);
 		}
 	}

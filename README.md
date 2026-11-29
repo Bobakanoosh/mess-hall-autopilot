@@ -1,8 +1,12 @@
 # Mess Hall Autopilot
 
+![Mess Hall Autopilot logo](docs/logo.png)
+
 A RuneLite plugin that guides you through the Hosidius Mess Hall. It picks the dish worth the most experience at the current appreciation and highlights the next object or item to interact with.
 
 Forked from [FaIch/zeah_mess_plugin](https://github.com/FaIch/zeah_mess_plugin), which supports pineapple pizzas.
+
+The current step is cyan. The next place to go is light yellow, skipping steps that only involve the inventory.
 
 ## Choosing a dish
 

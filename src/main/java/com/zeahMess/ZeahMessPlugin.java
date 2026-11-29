@@ -96,6 +96,7 @@ public class ZeahMessPlugin extends Plugin
 	/** Null until the game has sent the appreciation levels. */
 	private Map<Dish, Integer> appreciation;
 	private int unusableLeftovers;
+	private MessState upcoming = MessState.IDLE;
 	private int takeAmount;
 	private boolean inMess;
 	/** Ticks since the player was last in the mess. */
@@ -114,6 +115,11 @@ public class ZeahMessPlugin extends Plugin
 	Map<Dish, Integer> getAppreciation()
 	{
 		return appreciation;
+	}
+
+	MessState getUpcoming()
+	{
+		return upcoming;
 	}
 
 	int getTakeAmount()
@@ -267,6 +273,7 @@ public class ZeahMessPlugin extends Plugin
 		planner.update(items, scores(),
 			client.getBoostedSkillLevel(Skill.COOKING), config.dishMode().dish);
 		state = planner.next();
+		upcoming = planner.upcoming(state);
 		takeAmount = planner.takeAmount(state);
 		unusableLeftovers = planner.unusableLeftovers();
 	}
@@ -429,6 +436,7 @@ public class ZeahMessPlugin extends Plugin
 		state = MessState.IDLE;
 		appreciation = null;
 		unusableLeftovers = 0;
+		upcoming = MessState.IDLE;
 		takeAmount = 0;
 		ticksAway = NEW_VISIT_TICKS;
 		inMess = false;

@@ -257,7 +257,84 @@ class MessPlanner
 		{
 			return MessState.DROP_BURNT;
 		}
+		return nextForDish();
+	}
 
+	/**
+	 * The next step after the given one that happens in the world. Steps that only involve the
+	 * inventory are skipped over. IDLE if there is none.
+	 */
+	MessState upcoming(MessState step)
+	{
+		switch (step)
+		{
+			case DROP_BURNT:
+				MessState after = nextForDish();
+				return after.objectId == -1 ? upcoming(after) : after;
+			case GET_KNIFE:
+				return hasPieces(dish) ? MessState.COOK : MessState.GET_BOWLS;
+			case GET_BOWLS:
+				return dish == Dish.STEW && !has(ItemID.HOSIDIUS_SERVERY_COOKED_MEAT)
+					? MessState.GET_MEAT : MessState.FILL_BOWLS;
+			case FILL_BOWLS:
+				if (dish == Dish.STEW)
+				{
+					return MessState.GET_POTATO;
+				}
+				return has(ItemID.HOSIDIUS_SERVERY_POT_FLOUR) ? MessState.RETURN_BOWLS : MessState.GET_FLOUR;
+			case GET_FLOUR:
+			case MIX_DOUGH:
+			case MIX_BASE:
+				return MessState.RETURN_BOWLS;
+			case RETURN_BOWLS:
+				if (dish == Dish.PINEAPPLE_PIZZA)
+				{
+					return MessState.GET_TOMATO;
+				}
+				return hasNew(ItemID.HOSIDIUS_SERVERY_PASTRY_DOUGH) ? MessState.GET_DISHES : MessState.GET_MEAT;
+			case GET_DISHES:
+			case MAKE_SHELL:
+				return MessState.GET_MEAT;
+			case GET_MEAT:
+				return MessState.COOK_MEAT;
+			case COOK_MEAT:
+				if (dish != Dish.STEW || has(ItemID.HOSIDIUS_SERVERY_POTATOWATER))
+				{
+					return MessState.COOK;
+				}
+				if (has(ItemID.BOWL_EMPTY))
+				{
+					return MessState.FILL_BOWLS;
+				}
+				return has(ItemID.BOWL_WATER) ? MessState.GET_POTATO : MessState.GET_BOWLS;
+			case ADD_MEAT:
+				return MessState.GET_POTATO;
+			case GET_TOMATO:
+			case ADD_TOMATO:
+				return MessState.GET_CHEESE;
+			case GET_CHEESE:
+			case ADD_CHEESE:
+				return MessState.GET_PINEAPPLE;
+			case GET_PINEAPPLE:
+			case CUT_PINEAPPLE:
+			case GET_POTATO:
+			case ADD_POTATO:
+			case ADD_MEAT_TO_POTATO:
+			case FILL_PIE:
+				return MessState.COOK;
+			case COOK:
+			case COMBINE_PIZZA:
+				return MessState.SERVE;
+			case SERVE:
+				// Every dish starts at the utensil cupboard, whichever one is picked next
+				return MessState.GET_BOWLS;
+			default:
+				return MessState.IDLE;
+		}
+	}
+
+	private MessState nextForDish()
+	{
 		switch (dish)
 		{
 			case MEAT_PIE:

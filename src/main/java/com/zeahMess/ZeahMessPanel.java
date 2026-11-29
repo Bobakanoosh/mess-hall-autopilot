@@ -44,6 +44,14 @@ class ZeahMessPanel extends OverlayPanel
 				.build());
 		}
 
+		if (plugin.getUpcoming() != MessState.IDLE)
+		{
+			panelComponent.getChildren().add(LineComponent.builder()
+				.left("Next: " + plugin.getUpcoming().text)
+				.leftColor(ZeahMessOverlay.UPCOMING)
+				.build());
+		}
+
 		Map<Dish, Integer> appreciation = plugin.getAppreciation();
 		if (appreciation != null)
 		{

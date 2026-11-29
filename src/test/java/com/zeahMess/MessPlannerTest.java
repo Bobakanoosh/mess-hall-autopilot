@@ -356,4 +356,99 @@ public class MessPlannerTest
 		step(MessState.GET_MEAT, BOWL_WATER, 14);
 		step(MessState.ADD_MEAT, BOWL_WATER, 14, HOSIDIUS_SERVERY_COOKED_MEAT, 14);
 	}
+
+	/** At every step, the prediction must be the next world step that really follows. */
+	private void upcomingMatches(int[]... inventories)
+	{
+		MessState[] steps = new MessState[inventories.length];
+		MessState[] predicted = new MessState[inventories.length];
+		for (int i = 0; i < inventories.length; i++)
+		{
+			inv(inventories[i]);
+			steps[i] = planner.next();
+			predicted[i] = planner.upcoming(steps[i]);
+		}
+		for (int i = 0; i < steps.length - 1; i++)
+		{
+			int j = i + 1;
+			while (steps[j].objectId == -1)
+			{
+				j++;
+			}
+			assertEquals("after step " + i + ", " + steps[i], steps[j], predicted[i]);
+		}
+	}
+
+	private static int[] of(int... pairs)
+	{
+		return pairs;
+	}
+
+	@Test
+	public void upcomingForPie()
+	{
+		upcomingMatches(
+			of(),
+			of(BOWL_EMPTY, 14),
+			of(BOWL_WATER, 14),
+			of(BOWL_WATER, 14, HOSIDIUS_SERVERY_POT_FLOUR, 14),
+			of(BOWL_EMPTY, 14, HOSIDIUS_SERVERY_PASTRY_DOUGH, 14),
+			of(HOSIDIUS_SERVERY_PASTRY_DOUGH, 14),
+			of(HOSIDIUS_SERVERY_PASTRY_DOUGH, 14, HOSIDIUS_SERVERY_PIEDISH, 14),
+			of(HOSIDIUS_SERVERY_PIE_SHELL, 14),
+			of(HOSIDIUS_SERVERY_PIE_SHELL, 14, HOSIDIUS_SERVERY_RAW_MEAT, 14),
+			of(HOSIDIUS_SERVERY_PIE_SHELL, 14, HOSIDIUS_SERVERY_COOKED_MEAT, 14),
+			of(HOSIDIUS_SERVERY_UNCOOKED_MEAT_PIE, 14),
+			of(HOSIDIUS_SERVERY_MEAT_PIE, 14),
+			of());
+	}
+
+	@Test
+	public void upcomingForStew()
+	{
+		bars = bars(100, 300, 200);
+		upcomingMatches(
+			of(),
+			of(BOWL_EMPTY, 14),
+			of(BOWL_EMPTY, 14, HOSIDIUS_SERVERY_RAW_MEAT, 14),
+			of(BOWL_EMPTY, 14, HOSIDIUS_SERVERY_COOKED_MEAT, 12, BURNT_MEAT, 2),
+			of(BOWL_EMPTY, 14, HOSIDIUS_SERVERY_COOKED_MEAT, 12),
+			of(BOWL_EMPTY, 2, BOWL_WATER, 12, HOSIDIUS_SERVERY_COOKED_MEAT, 12),
+			of(BOWL_EMPTY, 2, HOSIDIUS_SERVERY_MEATWATER, 12),
+			of(BOWL_EMPTY, 2, HOSIDIUS_SERVERY_MEATWATER, 12, HOSIDIUS_SERVERY_POTATO, 12),
+			of(BOWL_EMPTY, 2, HOSIDIUS_SERVERY_UNCOOKED_STEW, 12),
+			of(BOWL_EMPTY, 2, HOSIDIUS_SERVERY_STEW, 12),
+			of(BOWL_EMPTY, 2));
+	}
+
+	@Test
+	public void upcomingForPizza()
+	{
+		bars = bars(100, 200, 300);
+		upcomingMatches(
+			of(),
+			of(KNIFE, 2),
+			of(KNIFE, 2, BOWL_EMPTY, 13),
+			of(KNIFE, 2, BOWL_WATER, 13),
+			of(KNIFE, 2, BOWL_WATER, 13, HOSIDIUS_SERVERY_POT_FLOUR, 13),
+			of(KNIFE, 2, BOWL_EMPTY, 13, HOSIDIUS_SERVERY_PIZZA_BASE, 13),
+			of(KNIFE, 2, HOSIDIUS_SERVERY_PIZZA_BASE, 13),
+			of(KNIFE, 2, HOSIDIUS_SERVERY_PIZZA_BASE, 13, HOSIDIUS_SERVERY_TOMATO, 13),
+			of(KNIFE, 2, HOSIDIUS_SERVERY_INCOMPLETE_PIZZA, 13),
+			of(KNIFE, 2, HOSIDIUS_SERVERY_INCOMPLETE_PIZZA, 13, HOSIDIUS_SERVERY_CHEESE, 13),
+			of(KNIFE, 2, HOSIDIUS_SERVERY_UNCOOKED_PIZZA, 13),
+			of(KNIFE, 2, HOSIDIUS_SERVERY_UNCOOKED_PIZZA, 13, HOSIDIUS_SERVERY_PINEAPPLE, 13),
+			of(KNIFE, 2, HOSIDIUS_SERVERY_UNCOOKED_PIZZA, 13, HOSIDIUS_SERVERY_PINEAPPLE_CHUNKS, 13),
+			of(KNIFE, 2, HOSIDIUS_SERVERY_PLAIN_PIZZA, 13, HOSIDIUS_SERVERY_PINEAPPLE_CHUNKS, 13),
+			of(KNIFE, 2, HOSIDIUS_SERVERY_PINEAPPLE_PIZZA, 13),
+			of(KNIFE, 2));
+	}
+
+	@Test
+	public void nothingUpcomingWhenIdle()
+	{
+		level = 19;
+		inv();
+		assertEquals(MessState.IDLE, planner.upcoming(planner.next()));
+	}
 }
