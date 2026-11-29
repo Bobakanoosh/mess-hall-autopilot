@@ -65,8 +65,6 @@ enum MessState
 	{
 		switch (this)
 		{
-			case FILL_BOWLS:
-				return "Repeatedly use bowl on sink";
 			case RETURN_BOWLS:
 				return "Use an empty bowl on this to return them all";
 			case MIX_DOUGH:

@@ -35,7 +35,7 @@ class ZeahMessPanel extends OverlayPanel
 		Dish current = plugin.getDish();
 		panelComponent.getChildren().add(TitleComponent.builder()
 			.text(current == null ? "Mess Hall" : "Make: " + current)
-			.color(Color.GREEN)
+			.color(config.panelColor())
 			.build());
 		if (current != null)
 		{
@@ -44,11 +44,11 @@ class ZeahMessPanel extends OverlayPanel
 				.build());
 		}
 
-		if (plugin.getUpcoming() != MessState.IDLE)
+		if (config.showNextStep() && plugin.getUpcoming() != MessState.IDLE)
 		{
 			panelComponent.getChildren().add(LineComponent.builder()
 				.left("Next: " + plugin.getUpcoming().text)
-				.leftColor(ZeahMessOverlay.UPCOMING)
+				.leftColor(config.nextStepColor())
 				.build());
 		}
 
@@ -57,7 +57,7 @@ class ZeahMessPanel extends OverlayPanel
 		{
 			for (Map.Entry<Dish, Integer> e : appreciation.entrySet())
 			{
-				Color color = e.getKey() == current ? Color.GREEN : Color.WHITE;
+				Color color = e.getKey() == current ? config.panelColor() : Color.WHITE;
 				panelComponent.getChildren().add(LineComponent.builder()
 					.left(e.getKey().toString())
 					.leftColor(color)

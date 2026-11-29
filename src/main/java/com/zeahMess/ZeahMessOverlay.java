@@ -6,7 +6,6 @@ import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Shape;
-import java.util.Map;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.DecorativeObject;
@@ -25,24 +24,16 @@ import net.runelite.client.ui.overlay.OverlayUtil;
 
 class ZeahMessOverlay extends Overlay
 {
-	static final Color UPCOMING = new Color(255, 255, 150);
-	private static final Color CYAN    = Color.CYAN;
-	private static final Color GREEN   = Color.GREEN;
-	private static final Color PURPLE  = Color.MAGENTA;
-
-	private static final Map<Integer, Color> ITEM_COLORS = Map.of(
-		ItemID.HOSIDIUS_SERVERY_PINEAPPLE_CHUNKS, GREEN,
-		ItemID.KNIFE, PURPLE
-	);
-
 	private final ZeahMessPlugin plugin;
 	private final Client client;
+	private final ZeahMessConfig config;
 
 	@Inject
-	ZeahMessOverlay(ZeahMessPlugin plugin, Client client)
+	ZeahMessOverlay(ZeahMessPlugin plugin, Client client, ZeahMessConfig config)
 	{
 		this.plugin = plugin;
 		this.client = client;
+		this.config = config;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_WIDGETS);
 	}
@@ -58,16 +49,16 @@ class ZeahMessOverlay extends Overlay
 		MessState state = plugin.getState();
 		// Skipped when the next step is at the same object, which is already highlighted
 		MessState upcoming = plugin.getUpcoming();
-		if (upcoming.objectId != state.objectId)
+		if (config.showNextStep() && upcoming.objectId != state.objectId)
 		{
 			for (TileObject obj : plugin.getObjects(upcoming.objectId))
 			{
-				highlightObject(graphics, obj, null, UPCOMING);
+				highlightObject(graphics, obj, null, config.nextStepColor());
 			}
 		}
 		for (TileObject obj : plugin.getObjects(state.objectId))
 		{
-			highlightObject(graphics, obj, state.hint(), CYAN);
+			highlightObject(graphics, obj, state.hint(), config.currentStepColor());
 		}
 		highlightServeryIngredient(graphics, state.cupboardItem);
 		if (highlightPair(graphics, state))
@@ -128,7 +119,7 @@ class ZeahMessOverlay extends Overlay
 		{
 			if (slot.getItemId() == targetItemId && !slot.isHidden())
 			{
-				drawWidgetHighlight(graphics, slot.getBounds(), CYAN);
+				drawWidgetHighlight(graphics, slot.getBounds(), config.currentStepColor());
 				drawHint(graphics, slot.getBounds(), "Take " + plugin.getTakeAmount());
 			}
 		}
@@ -170,19 +161,19 @@ class ZeahMessOverlay extends Overlay
 		if (pair.isAdjacent())
 		{
 			Rectangle anchor = widgets[pair.anchor].getBounds();
-			drawWidgetHighlight(graphics, anchor, CYAN);
-			drawWidgetHighlight(graphics, partner, CYAN);
+			drawWidgetHighlight(graphics, anchor, config.currentStepColor());
+			drawWidgetHighlight(graphics, partner, config.currentStepColor());
 			drawHint(graphics, anchor.union(partner), state.hint());
 		}
 		else
 		{
 			Rectangle target = widgets[pair.target()].getBounds();
-			drawWidgetHighlight(graphics, partner, GREEN);
-			drawWidgetHighlight(graphics, target, PURPLE);
-			graphics.setColor(Color.WHITE);
+			drawWidgetHighlight(graphics, partner, config.dragItemColor());
+			drawWidgetHighlight(graphics, target, config.dragTargetColor());
+			graphics.setColor(config.hintColor());
 			graphics.drawLine((int) partner.getCenterX(), (int) partner.getCenterY(),
 				(int) target.getCenterX(), (int) target.getCenterY());
-			drawHint(graphics, partner, "Drag this to the purple slot");
+			drawHint(graphics, partner, "Drag this to the marked slot");
 		}
 		return true;
 	}
@@ -206,7 +197,7 @@ class ZeahMessOverlay extends Overlay
 			{
 				if (slot.getItemId() == targetId)
 				{
-					Color color = ITEM_COLORS.getOrDefault(targetId, CYAN);
+					Color color = itemColor(targetId);
 					drawWidgetHighlight(graphics, slot.getBounds(), color);
 					highlighted = highlighted == null ? slot.getBounds() : highlighted.union(slot.getBounds());
 					break;
@@ -230,7 +221,20 @@ class ZeahMessOverlay extends Overlay
 		int width = metrics.stringWidth(hint);
 		int x = Math.max(0, Math.min((int) area.getCenterX() - width / 2, client.getCanvasWidth() - width));
 		int y = Math.max(metrics.getAscent(), area.y - 4);
-		OverlayUtil.renderTextLocation(graphics, new Point(x, y), hint, Color.WHITE);
+		OverlayUtil.renderTextLocation(graphics, new Point(x, y), hint, config.hintColor());
+	}
+
+	private Color itemColor(int itemId)
+	{
+		switch (itemId)
+		{
+			case ItemID.KNIFE:
+				return config.knifeColor();
+			case ItemID.HOSIDIUS_SERVERY_PINEAPPLE_CHUNKS:
+				return config.chunksColor();
+			default:
+				return config.currentStepColor();
+		}
 	}
 
 	private void drawWidgetHighlight(Graphics2D graphics, Rectangle bounds, Color color)

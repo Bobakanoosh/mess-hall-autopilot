@@ -6,7 +6,7 @@ A RuneLite plugin that guides you through the Hosidius Mess Hall. It picks the d
 
 Forked from [FaIch/zeah_mess_plugin](https://github.com/FaIch/zeah_mess_plugin), which supports pineapple pizzas.
 
-The current step is cyan. The next place to go is light yellow, skipping steps that only involve the inventory.
+By default, the current step is cyan and the next place to go is light yellow, skipping steps that only involve the inventory. Turn it off with the **Show next step** setting. All colors can be changed in the settings.
 
 ## Choosing a dish
 
