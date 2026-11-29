@@ -1,4 +1,4 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
 import com.google.inject.Provides;
 import java.util.Collections;
@@ -43,12 +43,12 @@ import org.slf4j.LoggerFactory;
 
 @PluginDescriptor(
 	name = "Mess Hall Autopilot",
-	description = "Highlights objects and menu options for making the best Zeah Mess Hall dish",
+	description = "Picks the best XP Hosidius Mess Hall dish and highlights every step to make it",
 	tags = {"zeah", "mess", "hall", "cooking", "pineapple", "pizza", "stew", "meat", "pie", "hosidius"}
 )
-public class ZeahMessPlugin extends Plugin
+public class MessHallAutopilotPlugin extends Plugin
 {
-	private static final Logger log = LoggerFactory.getLogger(ZeahMessPlugin.class);
+	private static final Logger log = LoggerFactory.getLogger(MessHallAutopilotPlugin.class);
 
 	private static final Set<Integer> OBJECT_IDS = Set.of(
 		ObjectID.RIMMINGTON_SINK,
@@ -61,13 +61,13 @@ public class ZeahMessPlugin extends Plugin
 	/** Being away briefly, such as during a world hop, is not a new visit. */
 	private static final int NEW_VISIT_TICKS = 5;
 
-	private static final String CONFIG_GROUP = "zeah-mess-hall";
+	private static final String CONFIG_GROUP = "mess-hall-autopilot";
 
 	@Inject
 	private Client client;
 
 	@Inject
-	private ZeahMessConfig config;
+	private MessHallAutopilotConfig config;
 
 	@Inject
 	private OverlayManager overlayManager;
@@ -76,10 +76,10 @@ public class ZeahMessPlugin extends Plugin
 	private ClientThread clientThread;
 
 	@Inject
-	private ZeahMessOverlay overlay;
+	private MessHallAutopilotOverlay overlay;
 
 	@Inject
-	private ZeahMessPanel panel;
+	private MessHallAutopilotPanel panel;
 
 	@Inject
 	private ConfigManager configManager;
@@ -307,9 +307,9 @@ public class ZeahMessPlugin extends Plugin
 	}
 
 	@Provides
-	ZeahMessConfig provideConfig(ConfigManager configManager)
+	MessHallAutopilotConfig provideConfig(ConfigManager configManager)
 	{
-		return configManager.getConfig(ZeahMessConfig.class);
+		return configManager.getConfig(MessHallAutopilotConfig.class);
 	}
 
 	/** The HUD's bars are drawn from the quantity (0-1000) of each dish in this inventory. */

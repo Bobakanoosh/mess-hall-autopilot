@@ -1,6 +1,6 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
-import static com.zeahMess.PluginHarness.KITCHEN;
+import static com.messhallautopilot.PluginHarness.KITCHEN;
 import java.util.HashMap;
 import java.util.Map;
 import net.runelite.api.GameObject;

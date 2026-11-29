@@ -1,4 +1,4 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
 import java.util.Map;
 import static org.junit.Assert.assertEquals;

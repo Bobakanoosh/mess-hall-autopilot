@@ -1,6 +1,6 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
-import static com.zeahMess.PluginHarness.KITCHEN;
+import static com.messhallautopilot.PluginHarness.KITCHEN;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -208,14 +208,14 @@ public class DrawingTest
 		when(wall.getConvexHull()).thenReturn(new Rectangle(10, 10, 20, 20));
 		when(decorative.getConvexHull()).thenReturn(new Rectangle(50, 10, 20, 20));
 		when(ground.getConvexHull()).thenReturn(new Rectangle(90, 10, 20, 20));
-		ZeahMessPlugin plugin = mock(ZeahMessPlugin.class);
+		MessHallAutopilotPlugin plugin = mock(MessHallAutopilotPlugin.class);
 		when(plugin.isInMess()).thenReturn(true);
 		when(plugin.getState()).thenReturn(MessState.SERVE);
 		when(plugin.getUpcoming()).thenReturn(MessState.IDLE);
 		when(plugin.getObjects(anyInt())).thenReturn(java.util.Set.of());
 		when(plugin.getObjects(MessState.SERVE.objectId)).thenReturn(java.util.Set.of(wall, decorative, ground, unknown));
 		image = new BufferedImage(800, 600, BufferedImage.TYPE_INT_ARGB);
-		new ZeahMessOverlay(plugin, h.client, h.settings).render(image.createGraphics());
+		new MessHallAutopilotOverlay(plugin, h.client, h.settings).render(image.createGraphics());
 		assertTrue(drawn(new Rectangle(10, 10, 20, 20), CYAN));
 		assertTrue(drawn(new Rectangle(50, 10, 20, 20), CYAN));
 		assertTrue(drawn(new Rectangle(90, 10, 20, 20), CYAN));

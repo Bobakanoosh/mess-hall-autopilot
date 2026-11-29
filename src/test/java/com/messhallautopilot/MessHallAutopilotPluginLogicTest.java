@@ -1,7 +1,7 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
-import static com.zeahMess.PluginHarness.KITCHEN;
-import static com.zeahMess.PluginHarness.OUTSIDE;
+import static com.messhallautopilot.PluginHarness.KITCHEN;
+import static com.messhallautopilot.PluginHarness.OUTSIDE;
 import java.util.EnumSet;
 import net.runelite.api.DecorativeObject;
 import net.runelite.api.GameObject;
@@ -34,7 +34,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-public class ZeahMessPluginLogicTest
+public class MessHallAutopilotPluginLogicTest
 {
 	private static final int SINK = ObjectID.RIMMINGTON_SINK;
 	private static final WorldPoint SINK_TILE = new WorldPoint(1644, 3628, 0);
@@ -117,7 +117,7 @@ public class ZeahMessPluginLogicTest
 		assertTrue(h.plugin.estimateXp(Dish.STEW, 333) > before + 50);
 
 		ArgumentCaptor<String> saved = ArgumentCaptor.forClass(String.class);
-		verify(h.configManager).setConfiguration(eq("zeah-mess-hall"), eq("xp-STEW"), saved.capture());
+		verify(h.configManager).setConfiguration(eq("mess-hall-autopilot"), eq("xp-STEW"), saved.capture());
 		XpModel restored = new XpModel(Dish.STEW);
 		restored.load(saved.getValue());
 		assertEquals(1, restored.samples());
@@ -129,7 +129,7 @@ public class ZeahMessPluginLogicTest
 	{
 		XpModel model = new XpModel(Dish.STEW);
 		model.observe(0.333, 300);
-		when(h.configManager.getConfiguration("zeah-mess-hall", "xp-STEW")).thenReturn(model.save());
+		when(h.configManager.getConfiguration("mess-hall-autopilot", "xp-STEW")).thenReturn(model.save());
 		h.plugin.startUp();
 		assertEquals(model.estimate(0.333), h.plugin.estimateXp(Dish.STEW, 333), 0.5);
 	}
@@ -299,7 +299,7 @@ public class ZeahMessPluginLogicTest
 		net.runelite.api.ItemContainer inv = h.client.getItemContainer(93);
 		net.runelite.api.Item[] items = inv.getItems();
 		items[10] = new net.runelite.api.Item(COINS, 50_000);
-		assertEquals(java.util.Map.of(BOWL_WATER, 3, KNIFE, 1, COINS, 1), ZeahMessPlugin.countSlots(inv));
+		assertEquals(java.util.Map.of(BOWL_WATER, 3, KNIFE, 1, COINS, 1), MessHallAutopilotPlugin.countSlots(inv));
 	}
 
 	@Test
@@ -399,7 +399,7 @@ public class ZeahMessPluginLogicTest
 	public void providesConfig()
 	{
 		h.plugin.provideConfig(h.configManager);
-		verify(h.configManager).getConfig(ZeahMessConfig.class);
+		verify(h.configManager).getConfig(MessHallAutopilotConfig.class);
 	}
 
 	/** After 60 ticks the soldiers are done eating, so the live meters count again. */

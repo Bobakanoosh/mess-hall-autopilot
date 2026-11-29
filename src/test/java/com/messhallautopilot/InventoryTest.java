@@ -1,4 +1,4 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
@@ -9,6 +9,6 @@ public class InventoryTest
 	@Test
 	public void missingInventoryIsEmpty()
 	{
-		assertTrue(ZeahMessPlugin.countSlots(null).isEmpty());
+		assertTrue(MessHallAutopilotPlugin.countSlots(null).isEmpty());
 	}
 }

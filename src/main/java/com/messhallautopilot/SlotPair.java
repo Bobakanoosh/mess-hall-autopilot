@@ -1,4 +1,4 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
 /**
  * The last slot of each of two items that are repeatedly used on each other. Keeping them side by

@@ -1,4 +1,4 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
 /** The floor of the mess hall, as outlined on the OSRS Wiki. */
 class MessArea

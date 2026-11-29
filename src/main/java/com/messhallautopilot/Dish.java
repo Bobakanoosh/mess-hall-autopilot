@@ -1,4 +1,4 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
 import java.util.Set;
 import net.runelite.api.gameval.ItemID;

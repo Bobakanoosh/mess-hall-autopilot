@@ -1,4 +1,4 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
 import java.awt.Color;
 import net.runelite.client.config.Config;
@@ -6,8 +6,8 @@ import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
 
-@ConfigGroup("zeah-mess-hall")
-public interface ZeahMessConfig extends Config
+@ConfigGroup("mess-hall-autopilot")
+public interface MessHallAutopilotConfig extends Config
 {
 	@ConfigItem(
 		keyName = "dishMode",

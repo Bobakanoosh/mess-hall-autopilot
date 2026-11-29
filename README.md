@@ -4,7 +4,7 @@
 
 A RuneLite plugin that guides you through the Hosidius Mess Hall. It picks the dish worth the most experience at the current appreciation and highlights the next object or item to interact with.
 
-Forked from [FaIch/zeah_mess_plugin](https://github.com/FaIch/zeah_mess_plugin), which supports pineapple pizzas.
+Based on [Zeah Mess](https://github.com/FaIch/zeah_mess_plugin) by Falch, which guides pineapple pizzas. This is a separate plugin.
 
 By default, the current step is cyan and the next place to go is light yellow, skipping steps that only involve the inventory. Turn it off with the **Show next step** setting. All colors can be changed in the settings.
 

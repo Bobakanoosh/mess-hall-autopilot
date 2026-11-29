@@ -1,4 +1,4 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
 import java.awt.Color;
 import java.util.HashSet;
@@ -118,7 +118,7 @@ public class DefinitionsTest
 	@Test
 	public void settingDefaults()
 	{
-		ZeahMessConfig config = new ZeahMessConfig()
+		MessHallAutopilotConfig config = new MessHallAutopilotConfig()
 		{
 		};
 		assertEquals(DishMode.BEST_XP, config.dishMode());

@@ -1,4 +1,4 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
 import com.google.inject.Guice;
 import com.google.inject.Injector;
@@ -39,14 +39,14 @@ class PluginHarness
 	final OverlayManager overlayManager = mock(OverlayManager.class);
 	final ClientThread clientThread = mock(ClientThread.class);
 	final Settings settings = new Settings();
-	final ZeahMessPlugin plugin = new ZeahMessPlugin();
-	final ZeahMessOverlay overlay;
-	final ZeahMessPanel panel;
+	final MessHallAutopilotPlugin plugin = new MessHallAutopilotPlugin();
+	final MessHallAutopilotOverlay overlay;
+	final MessHallAutopilotPanel panel;
 
 	int xp = 100_000;
 
 	/** Real defaults, except for what a test changes. */
-	static class Settings implements ZeahMessConfig
+	static class Settings implements MessHallAutopilotConfig
 	{
 		DishMode mode = DishMode.BEST_XP;
 		boolean panel = true;
@@ -83,13 +83,13 @@ class PluginHarness
 			binder.bind(ConfigManager.class).toInstance(configManager);
 			binder.bind(OverlayManager.class).toInstance(overlayManager);
 			binder.bind(ClientThread.class).toInstance(clientThread);
-			binder.bind(ZeahMessConfig.class).toInstance(settings);
-			binder.bind(ZeahMessOverlay.class).in(com.google.inject.Singleton.class);
-			binder.bind(ZeahMessPanel.class).in(com.google.inject.Singleton.class);
-			binder.bind(ZeahMessPlugin.class).toInstance(plugin);
+			binder.bind(MessHallAutopilotConfig.class).toInstance(settings);
+			binder.bind(MessHallAutopilotOverlay.class).in(com.google.inject.Singleton.class);
+			binder.bind(MessHallAutopilotPanel.class).in(com.google.inject.Singleton.class);
+			binder.bind(MessHallAutopilotPlugin.class).toInstance(plugin);
 		});
-		overlay = injector.getInstance(ZeahMessOverlay.class);
-		panel = injector.getInstance(ZeahMessPanel.class);
+		overlay = injector.getInstance(MessHallAutopilotOverlay.class);
+		panel = injector.getInstance(MessHallAutopilotPanel.class);
 		plugin.startUp();
 	}
 

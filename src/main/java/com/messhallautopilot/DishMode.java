@@ -1,4 +1,4 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
 public enum DishMode
 {

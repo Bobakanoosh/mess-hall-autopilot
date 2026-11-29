@@ -1,4 +1,4 @@
-package com.zeahMess;
+package com.messhallautopilot;
 
 import java.awt.Color;
 import java.awt.Dimension;
@@ -22,14 +22,14 @@ import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.OverlayUtil;
 
-class ZeahMessOverlay extends Overlay
+class MessHallAutopilotOverlay extends Overlay
 {
-	private final ZeahMessPlugin plugin;
+	private final MessHallAutopilotPlugin plugin;
 	private final Client client;
-	private final ZeahMessConfig config;
+	private final MessHallAutopilotConfig config;
 
 	@Inject
-	ZeahMessOverlay(ZeahMessPlugin plugin, Client client, ZeahMessConfig config)
+	MessHallAutopilotOverlay(MessHallAutopilotPlugin plugin, Client client, MessHallAutopilotConfig config)
 	{
 		this.plugin = plugin;
 		this.client = client;
