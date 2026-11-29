@@ -1,18 +1,27 @@
 package com.zeahMess;
 
 import com.google.inject.Provides;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.DecorativeObject;
 import net.runelite.api.GameState;
 import net.runelite.api.GameObject;
 import net.runelite.api.GroundObject;
-import net.runelite.api.InventoryID;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
+import net.runelite.api.Player;
+import net.runelite.api.Skill;
 import net.runelite.api.Tile;
 import net.runelite.api.TileObject;
 import net.runelite.api.WallObject;
+import net.runelite.api.WorldType;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.DecorativeObjectDespawned;
 import net.runelite.api.events.DecorativeObjectSpawned;
 import net.runelite.api.events.GameObjectDespawned;
@@ -20,13 +29,13 @@ import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GroundObjectDespawned;
 import net.runelite.api.events.GroundObjectSpawned;
-import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.GameTick;
 import net.runelite.api.events.WallObjectDespawned;
 import net.runelite.api.events.WallObjectSpawned;
-import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.InterfaceID;
-import net.runelite.api.gameval.ItemID;
-import net.runelite.api.widgets.Widget;
+import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.ObjectID;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
@@ -36,17 +45,21 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 @PluginDescriptor(
-	name = "Zeah Mess Hall",
-	description = "Highlights objects and menu options for Zeah Mess Hall pineapple pizza making",
-	tags = {"zeah", "mess", "hall", "cooking", "pineapple", "pizza", "hosidius"}
+	name = "Mess Hall Autopilot",
+	description = "Highlights objects and menu options for making the best Zeah Mess Hall dish",
+	tags = {"zeah", "mess", "hall", "cooking", "pineapple", "pizza", "stew", "meat", "pie", "hosidius"}
 )
 public class ZeahMessPlugin extends Plugin
 {
 	private static final Logger log = LoggerFactory.getLogger(ZeahMessPlugin.class);
 
-	static final int SINK_OBJECT_ID = 9684;
-	static final int CUPBOARD_OBJECT_ID = 27375;
-	static final int STOVE_OBJECT_ID = 21302;
+	private static final Set<Integer> OBJECT_IDS = Set.of(
+		ObjectID.RIMMINGTON_SINK,
+		ObjectID.IZNOT_CLAY_RANGE,
+		ObjectID.HOSIDIUS_SERVERY_CUPBOARD_FOOD,
+		ObjectID.HOSIDIUS_SERVERY_CUPBOARD_UTENSILS,
+		ObjectID.HOSIDIUS_SERVERY_MEAT,
+		ObjectID.HOSIDIUS_SERVERY_DEPOSIT);
 
 	@Inject
 	private Client client;
@@ -58,33 +71,94 @@ public class ZeahMessPlugin extends Plugin
 	private OverlayManager overlayManager;
 
 	@Inject
+	private ClientThread clientThread;
+
+	@Inject
 	private ZeahMessOverlay overlay;
 
-	private MessState state = MessState.IDLE;
-	private TileObject sink;
-	private TileObject cupboard;
-	private TileObject stove;
+	@Inject
+	private ZeahMessPanel panel;
 
-	MessState getState()   { return state; }
-	TileObject getSink()   { return sink; }
-	TileObject getCupboard() { return cupboard; }
-	TileObject getStove()  { return stove; }
+	@Inject
+	private ConfigManager configManager;
+
+	/** Being away briefly, such as during a world hop, is not a new visit. */
+	private static final int NEW_VISIT_TICKS = 5;
+
+	private static final String CONFIG_GROUP = "zeah-mess-hall";
+
+	private final Map<Dish, XpModel> xpModels = new EnumMap<>(Dish.class);
+	private Map<Integer, Integer> lastItems;
+	private int lastXp;
+	private final MessPlanner planner = new MessPlanner();
+	private final Map<Integer, Set<TileObject>> objects = new HashMap<>();
+	private MessState state = MessState.IDLE;
+	/** Null until the game has sent the appreciation levels. */
+	private Map<Dish, Integer> appreciation;
+	private int unusableLeftovers;
+	private int takeAmount;
+	private boolean inMess;
+	/** Ticks since the player was last in the mess. */
+	private int ticksAway = NEW_VISIT_TICKS;
+
+	MessState getState()
+	{
+		return state;
+	}
+
+	Dish getDish()
+	{
+		return planner.getDish();
+	}
+
+	Map<Dish, Integer> getAppreciation()
+	{
+		return appreciation;
+	}
+
+	int getTakeAmount()
+	{
+		return takeAmount;
+	}
+
+	int getUnusableLeftovers()
+	{
+		return unusableLeftovers;
+	}
+
+	boolean isInMess()
+	{
+		return inMess;
+	}
+
+	Set<TileObject> getObjects(int id)
+	{
+		return objects.getOrDefault(id, Collections.emptySet());
+	}
 
 	@Override
 	protected void startUp()
 	{
+		for (Dish d : Dish.values())
+		{
+			XpModel model = new XpModel(d);
+			model.load(configManager.getConfiguration(CONFIG_GROUP, xpKey(d)));
+			xpModels.put(d, model);
+		}
 		overlayManager.add(overlay);
-		scanScene();
-		log.debug("Zeah Mess Hall started");
+		overlayManager.add(panel);
+		clientThread.invoke(this::scanScene);
+		log.debug("Mess Hall Autopilot started");
 	}
 
 	@Override
 	protected void shutDown()
 	{
 		overlayManager.remove(overlay);
-		clearTrackedObjects();
-		state = MessState.IDLE;
-		log.debug("Zeah Mess Hall stopped");
+		overlayManager.remove(panel);
+		objects.clear();
+		reset();
+		log.debug("Mess Hall Autopilot stopped");
 	}
 
 	@Subscribe
@@ -92,7 +166,18 @@ public class ZeahMessPlugin extends Plugin
 	{
 		if (event.getGameState() != GameState.LOGGED_IN)
 		{
-			clearTrackedObjects();
+			objects.clear();
+		}
+		// World hopping keeps the inventory, so progress is only forgotten on logout
+		if (event.getGameState() == GameState.LOGIN_SCREEN)
+		{
+			reset();
+		}
+		else if (event.getGameState() == GameState.HOPPING)
+		{
+			inMess = false;
+			appreciation = null;
+			lastItems = null;
 		}
 	}
 
@@ -145,42 +230,45 @@ public class ZeahMessPlugin extends Plugin
 	}
 
 	@Subscribe
-	public void onItemContainerChanged(ItemContainerChanged event)
+	public void onGameTick(GameTick event)
 	{
-		if (event.getContainerId() != InventoryID.INVENTORY.getId())
+		// Evaluated per tick rather than per container change, as serving updates the inventory and
+		// the appreciation separately
+		ItemContainer inventory = client.getItemContainer(InventoryID.INV);
+		boolean hudOpen = client.getWidget(InterfaceID.HosidiusServeryHud.CONTENT) != null;
+		// The HUD is not always open yet when walking in
+		inMess = inventory != null && (hudOpen || isInBuilding());
+		if (!inMess)
 		{
+			lastItems = null;
+			appreciation = null;
+			ticksAway = Math.min(ticksAway + 1, NEW_VISIT_TICKS);
 			return;
 		}
-		updateState(event.getItemContainer());
-	}
+		if (ticksAway >= NEW_VISIT_TICKS)
+		{
+			planner.enter();
+			log.debug("Entered the mess, HUD open: {}", hudOpen);
+		}
+		ticksAway = 0;
 
-	@Subscribe
-	public void onWidgetLoaded(WidgetLoaded event)
-	{
-		if (event.getGroupId() != InterfaceID.HOSIDIUS_SERVERY)
+		Map<Dish, Integer> before = appreciation;
+		Map<Integer, Integer> items = countSlots(inventory);
+		int xp = client.getSkillExperience(Skill.COOKING);
+		appreciation = readAppreciation();
+		if (appreciation != null && !appreciation.equals(before))
 		{
-			return;
+			log.debug("Appreciation {}", appreciation);
 		}
-		log.debug("Hosidius servery interface loaded — dumping widget tree:");
-		for (int i = 0; i < 30; i++)
-		{
-			Widget w = client.getWidget(InterfaceID.HOSIDIUS_SERVERY, i);
-			if (w == null)
-			{
-				continue;
-			}
-			log.debug("  [{}] itemId={} name='{}' text='{}' hidden={} spriteId={}",
-				i, w.getItemId(), w.getName(), w.getText(), w.isHidden(), w.getSpriteId());
-			Widget[] dyn = w.getDynamicChildren();
-			if (dyn != null)
-			{
-				for (int j = 0; j < dyn.length; j++)
-				{
-					log.debug("    dyn[{}] itemId={} name='{}' text='{}' hidden={} spriteId={}",
-						j, dyn[j].getItemId(), dyn[j].getName(), dyn[j].getText(), dyn[j].isHidden(), dyn[j].getSpriteId());
-				}
-			}
-		}
+		learnFromServe(before, items, xp - lastXp);
+		lastItems = items;
+		lastXp = xp;
+
+		planner.update(items, scores(),
+			client.getBoostedSkillLevel(Skill.COOKING), config.dishMode().dish);
+		state = planner.next();
+		takeAmount = planner.takeAmount(state);
+		unusableLeftovers = planner.unusableLeftovers();
 	}
 
 	@Provides
@@ -189,75 +277,99 @@ public class ZeahMessPlugin extends Plugin
 		return configManager.getConfig(ZeahMessConfig.class);
 	}
 
-	private void updateState(ItemContainer inventory)
+	/** The HUD's bars are drawn from the quantity (0-1000) of each dish in this inventory. */
+	private Map<Dish, Integer> readAppreciation()
 	{
-		Item[] items = inventory.getItems();
-
-		boolean hasPineapple = hasItem(items, ItemID.HOSIDIUS_SERVERY_PINEAPPLE);
-		boolean hasChunks = hasItem(items, ItemID.HOSIDIUS_SERVERY_PINEAPPLE_CHUNKS);
-		boolean hasUncookedPizza = hasItem(items, ItemID.HOSIDIUS_SERVERY_UNCOOKED_PIZZA);
-		boolean hasPlainPizza = hasItem(items, ItemID.HOSIDIUS_SERVERY_PLAIN_PIZZA);
-
-		if (hasItem(items, ItemID.BOWL_EMPTY))
+		ItemContainer container = client.getItemContainer(InventoryID.SKILL_GUIDE_COOKING_WINE);
+		if (container == null)
 		{
-			state = MessState.FILL_BOWLS;
+			return null;
 		}
-		else if (hasItem(items, ItemID.BOWL_WATER))
+		Map<Dish, Integer> result = new EnumMap<>(Dish.class);
+		for (Dish d : Dish.values())
 		{
-			state = MessState.GET_FLOUR;
+			result.put(d, Math.min(1000, container.count(d.servedItem)));
 		}
-		else if (hasItem(items, ItemID.HOSIDIUS_SERVERY_PIZZA_BASE))
-		{
-			state = MessState.GET_TOMATO;
-		}
-		else if (hasItem(items, ItemID.HOSIDIUS_SERVERY_INCOMPLETE_PIZZA))
-		{
-			state = MessState.GET_CHEESE;
-		}
-		else if (hasPineapple)
-		{
-			state = MessState.CUT_PINEAPPLE;
-		}
-		else if (hasChunks && hasUncookedPizza)
-		{
-			state = MessState.COOK;
-		}
-		else if (hasChunks && hasPlainPizza)
-		{
-			state = MessState.COMBINE_PIZZA;
-		}
-		else if (hasUncookedPizza)
-		{
-			state = MessState.GET_PINEAPPLE;
-		}
-		else
-		{
-			state = MessState.IDLE;
-		}
+		return result;
 	}
 
-	private boolean hasItem(Item[] items, int itemId)
+	private boolean isInBuilding()
 	{
-		for (Item item : items)
+		Player player = client.getLocalPlayer();
+		if (player == null)
 		{
-			if (item.getId() == itemId)
+			return false;
+		}
+		WorldPoint location = player.getWorldLocation();
+		return MessArea.contains(location.getX(), location.getY(), location.getPlane());
+	}
+
+	private static String xpKey(Dish dish)
+	{
+		return "xp-" + dish.name();
+	}
+
+	/** Records the XP per dish when serving is the only thing that changed the inventory. */
+	private void learnFromServe(Map<Dish, Integer> before, Map<Integer, Integer> items, int xpGained)
+	{
+		// Seasonal worlds multiply experience
+		if (before == null || appreciation == null || lastItems == null || xpGained <= 0
+			|| client.getWorldType().contains(WorldType.SEASONAL))
+		{
+			return;
+		}
+		for (Dish d : Dish.values())
+		{
+			int served = lastItems.getOrDefault(d.servedItem, 0) - items.getOrDefault(d.servedItem, 0);
+			Map<Integer, Integer> othersBefore = new HashMap<>(lastItems);
+			Map<Integer, Integer> othersNow = new HashMap<>(items);
+			othersBefore.remove(d.servedItem);
+			othersNow.remove(d.servedItem);
+			if (served > 0 && othersBefore.equals(othersNow))
 			{
-				return true;
+				// Serving lowers the appreciation, so use the middle of the tick
+				double average = (before.get(d) + appreciation.get(d)) / 2000.0;
+				XpModel model = xpModels.get(d);
+				model.observe(average, (double) xpGained / served);
+				configManager.setConfiguration(CONFIG_GROUP, xpKey(d), model.save());
+				log.debug("Served {} {}, appreciation {} to {}, {} xp, sample {}",
+					served, d, before.get(d), appreciation.get(d), xpGained, model.samples());
 			}
 		}
-		return false;
 	}
 
-	int serveryItemForState()
+	int estimateXp(Dish dish, int dishAppreciation)
 	{
-		switch (state)
+		return (int) Math.round(xpModels.get(dish).estimate(dishAppreciation / 1000.0));
+	}
+
+	private Map<Dish, Integer> scores()
+	{
+		if (appreciation == null || config.dishMode() != DishMode.BEST_XP)
 		{
-			case GET_FLOUR:    return ItemID.HOSIDIUS_SERVERY_POT_FLOUR;
-			case GET_TOMATO:   return ItemID.HOSIDIUS_SERVERY_TOMATO;
-			case GET_CHEESE:   return ItemID.HOSIDIUS_SERVERY_CHEESE;
-			case GET_PINEAPPLE: return ItemID.HOSIDIUS_SERVERY_PINEAPPLE;
-			default:           return -1;
+			return appreciation;
 		}
+		Map<Dish, Integer> result = new EnumMap<>(Dish.class);
+		appreciation.forEach((d, a) ->
+		{
+			// In tenths of XP. The knife costs pizzas one of the 14 that fit in an inventory.
+			double batch = d == Dish.PINEAPPLE_PIZZA ? 13 / 14.0 : 1;
+			result.put(d, (int) Math.round(xpModels.get(d).estimate(a / 1000.0) * batch * 10));
+		});
+		return result;
+	}
+
+	private static Map<Integer, Integer> countSlots(ItemContainer inventory)
+	{
+		Map<Integer, Integer> result = new HashMap<>();
+		for (Item item : inventory.getItems())
+		{
+			if (item.getId() != -1)
+			{
+				result.merge(item.getId(), 1, Integer::sum);
+			}
+		}
+		return result;
 	}
 
 	private void trackObject(TileObject obj)
@@ -266,26 +378,19 @@ public class ZeahMessPlugin extends Plugin
 		{
 			return;
 		}
-		int id = obj.getId();
-		if (id == SINK_OBJECT_ID)
+		if (OBJECT_IDS.contains(obj.getId()))
 		{
-			sink = obj;
-		}
-		else if (id == CUPBOARD_OBJECT_ID)
-		{
-			cupboard = obj;
-		}
-		else if (id == STOVE_OBJECT_ID)
-		{
-			stove = obj;
+			objects.computeIfAbsent(obj.getId(), id -> new HashSet<>()).add(obj);
 		}
 	}
 
 	private void untrackObject(TileObject obj)
 	{
-		if (obj == sink)        sink = null;
-		else if (obj == cupboard) cupboard = null;
-		else if (obj == stove)  stove = null;
+		Set<TileObject> tracked = objects.get(obj.getId());
+		if (tracked != null)
+		{
+			tracked.remove(obj);
+		}
 	}
 
 	private void scanScene()
@@ -317,10 +422,15 @@ public class ZeahMessPlugin extends Plugin
 		}
 	}
 
-	private void clearTrackedObjects()
+	private void reset()
 	{
-		sink = null;
-		cupboard = null;
-		stove = null;
+		planner.reset();
+		lastItems = null;
+		state = MessState.IDLE;
+		appreciation = null;
+		unusableLeftovers = 0;
+		takeAmount = 0;
+		ticksAway = NEW_VISIT_TICKS;
+		inMess = false;
 	}
 }

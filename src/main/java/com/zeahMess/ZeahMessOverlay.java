@@ -2,6 +2,7 @@ package com.zeahMess;
 
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Shape;
@@ -11,6 +12,7 @@ import net.runelite.api.Client;
 import net.runelite.api.DecorativeObject;
 import net.runelite.api.GameObject;
 import net.runelite.api.GroundObject;
+import net.runelite.api.Point;
 import net.runelite.api.TileObject;
 import net.runelite.api.WallObject;
 import net.runelite.api.gameval.InterfaceID;
@@ -20,7 +22,6 @@ import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.OverlayUtil;
-import net.runelite.client.util.Text;
 
 class ZeahMessOverlay extends Overlay
 {
@@ -48,34 +49,26 @@ class ZeahMessOverlay extends Overlay
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
-		switch (plugin.getState())
+		if (!plugin.isInMess())
 		{
-			case FILL_BOWLS:
-				highlightObject(graphics, plugin.getSink());
-				break;
-			case GET_FLOUR:
-			case GET_TOMATO:
-			case GET_CHEESE:
-			case GET_PINEAPPLE:
-				highlightObject(graphics, plugin.getCupboard());
-				highlightServeryIngredient(graphics, plugin.serveryItemForState());
-				break;
-			case COOK:
-				highlightObject(graphics, plugin.getStove());
-				break;
-			case CUT_PINEAPPLE:
-				highlightInventoryItems(graphics, ItemID.KNIFE, ItemID.HOSIDIUS_SERVERY_PINEAPPLE);
-				break;
-			case COMBINE_PIZZA:
-				highlightInventoryItems(graphics, ItemID.HOSIDIUS_SERVERY_PLAIN_PIZZA, ItemID.HOSIDIUS_SERVERY_PINEAPPLE_CHUNKS);
-				break;
-			default:
-				break;
+			return null;
 		}
+
+		MessState state = plugin.getState();
+		for (TileObject obj : plugin.getObjects(state.objectId))
+		{
+			highlightObject(graphics, obj, state.hint());
+		}
+		highlightServeryIngredient(graphics, state.cupboardItem);
+		if (highlightPair(graphics, state))
+		{
+			return null;
+		}
+		highlightInventoryItems(graphics, state.objectId == -1 ? state.hint() : null, state.inventoryItems);
 		return null;
 	}
 
-	private void highlightObject(Graphics2D graphics, TileObject obj)
+	private void highlightObject(Graphics2D graphics, TileObject obj, String hint)
 	{
 		if (obj == null)
 		{
@@ -105,77 +98,88 @@ class ZeahMessOverlay extends Overlay
 		if (hull != null)
 		{
 			OverlayUtil.renderPolygon(graphics, hull, CYAN);
+			drawHint(graphics, hull.getBounds(), hint);
 		}
 	}
 
 	private void highlightServeryIngredient(Graphics2D graphics, int targetItemId)
 	{
-		if (targetItemId == -1)
+		Widget cupboard = client.getWidget(InterfaceID.HosidiusServery.ITEMS);
+		if (targetItemId == -1 || cupboard == null || cupboard.isHidden())
 		{
 			return;
 		}
-		for (int i = 0; i < 30; i++)
+		Widget[] slots = cupboard.getDynamicChildren();
+		if (slots == null)
 		{
-			Widget w = client.getWidget(InterfaceID.HOSIDIUS_SERVERY, i);
-			if (w == null || w.isHidden())
-			{
-				continue;
-			}
-			searchAndHighlight(graphics, w, targetItemId);
-		}
-	}
-
-	private void searchAndHighlight(Graphics2D graphics, Widget widget, int targetItemId)
-	{
-		if (matchesIngredient(widget, targetItemId))
-		{
-			drawWidgetHighlight(graphics, widget.getBounds(), CYAN);
 			return;
 		}
-
-		Widget[] children = widget.getChildren();
-		if (children != null)
+		for (Widget slot : slots)
 		{
-			for (Widget child : children)
+			if (slot.getItemId() == targetItemId && !slot.isHidden())
 			{
-				searchAndHighlight(graphics, child, targetItemId);
-			}
-		}
-
-		Widget[] dynChildren = widget.getDynamicChildren();
-		if (dynChildren != null)
-		{
-			for (Widget child : dynChildren)
-			{
-				searchAndHighlight(graphics, child, targetItemId);
+				drawWidgetHighlight(graphics, slot.getBounds(), CYAN);
+				drawHint(graphics, slot.getBounds(), "Take " + plugin.getTakeAmount());
 			}
 		}
 	}
 
-	private boolean matchesIngredient(Widget widget, int targetItemId)
+	/**
+	 * For steps that repeatedly use one item on another, asks for the two to be put side by side and
+	 * then highlights only those two. Returns false if every item should be highlighted as usual.
+	 */
+	private boolean highlightPair(Graphics2D graphics, MessState state)
 	{
-		if (widget.getItemId() == targetItemId)
+		Widget inv = client.getWidget(InterfaceID.Inventory.ITEMS);
+		if (state.repeatProduct() == -1 || inv == null || inv.isHidden())
 		{
-			return true;
+			return false;
 		}
-		String name = Text.removeTags(widget.getName()).toLowerCase();
-		String text = Text.removeTags(widget.getText()).toLowerCase();
-		String keyword = keywordForItemId(targetItemId);
-		return keyword != null && (name.contains(keyword) || text.contains(keyword));
+		Widget[] widgets = inv.getDynamicChildren();
+		if (widgets == null)
+		{
+			return false;
+		}
+
+		int[] slots = new int[widgets.length];
+		boolean begun = false;
+		for (int i = 0; i < widgets.length; i++)
+		{
+			slots[i] = widgets[i].getItemId();
+			begun |= slots[i] == state.repeatProduct();
+		}
+
+		SlotPair pair = SlotPair.find(slots, state.inventoryItems[0], state.inventoryItems[1]);
+		// Not worth rearranging once the player has started combining
+		if (pair == null || (begun && !pair.isAdjacent()))
+		{
+			return false;
+		}
+
+		Rectangle partner = widgets[pair.partner].getBounds();
+		if (pair.isAdjacent())
+		{
+			Rectangle anchor = widgets[pair.anchor].getBounds();
+			drawWidgetHighlight(graphics, anchor, CYAN);
+			drawWidgetHighlight(graphics, partner, CYAN);
+			drawHint(graphics, anchor.union(partner), state.hint());
+		}
+		else
+		{
+			Rectangle target = widgets[pair.target()].getBounds();
+			drawWidgetHighlight(graphics, partner, GREEN);
+			drawWidgetHighlight(graphics, target, PURPLE);
+			graphics.setColor(Color.WHITE);
+			graphics.drawLine((int) partner.getCenterX(), (int) partner.getCenterY(),
+				(int) target.getCenterX(), (int) target.getCenterY());
+			drawHint(graphics, partner, "Drag this to the purple slot");
+		}
+		return true;
 	}
 
-	private String keywordForItemId(int itemId)
+	private void highlightInventoryItems(Graphics2D graphics, String hint, int... targetItemIds)
 	{
-		if (itemId == ItemID.HOSIDIUS_SERVERY_POT_FLOUR)  return "flour";
-		if (itemId == ItemID.HOSIDIUS_SERVERY_TOMATO)     return "tomato";
-		if (itemId == ItemID.HOSIDIUS_SERVERY_CHEESE)     return "cheese";
-		if (itemId == ItemID.HOSIDIUS_SERVERY_PINEAPPLE)  return "pineapple";
-		return null;
-	}
-
-	private void highlightInventoryItems(Graphics2D graphics, int... targetItemIds)
-	{
-		Widget inv = client.getWidget(InterfaceID.INVENTORY, 0);
+		Widget inv = client.getWidget(InterfaceID.Inventory.ITEMS);
 		if (inv == null || inv.isHidden())
 		{
 			return;
@@ -185,6 +189,7 @@ class ZeahMessOverlay extends Overlay
 		{
 			return;
 		}
+		Rectangle highlighted = null;
 		for (Widget slot : slots)
 		{
 			for (int targetId : targetItemIds)
@@ -193,10 +198,29 @@ class ZeahMessOverlay extends Overlay
 				{
 					Color color = ITEM_COLORS.getOrDefault(targetId, CYAN);
 					drawWidgetHighlight(graphics, slot.getBounds(), color);
+					highlighted = highlighted == null ? slot.getBounds() : highlighted.union(slot.getBounds());
 					break;
 				}
 			}
 		}
+		if (highlighted != null)
+		{
+			drawHint(graphics, highlighted, hint);
+		}
+	}
+
+	/** Draws text centered above an area, kept inside the game canvas. */
+	private void drawHint(Graphics2D graphics, Rectangle area, String hint)
+	{
+		if (hint == null)
+		{
+			return;
+		}
+		FontMetrics metrics = graphics.getFontMetrics();
+		int width = metrics.stringWidth(hint);
+		int x = Math.max(0, Math.min((int) area.getCenterX() - width / 2, client.getCanvasWidth() - width));
+		int y = Math.max(metrics.getAscent(), area.y - 4);
+		OverlayUtil.renderTextLocation(graphics, new Point(x, y), hint, Color.WHITE);
 	}
 
 	private void drawWidgetHighlight(Graphics2D graphics, Rectangle bounds, Color color)
