@@ -338,6 +338,34 @@ public class DrawingTest
 	}
 
 	@Test
+	public void pizzaToppingsAreDraggedThenRepeated()
+	{
+		int[][] steps = {
+			{HOSIDIUS_SERVERY_PIZZA_BASE, HOSIDIUS_SERVERY_TOMATO},
+			{HOSIDIUS_SERVERY_INCOMPLETE_PIZZA, HOSIDIUS_SERVERY_CHEESE},
+			{HOSIDIUS_SERVERY_PLAIN_PIZZA, HOSIDIUS_SERVERY_PINEAPPLE_CHUNKS},
+		};
+		String[] hints = {"Repeatedly use tomato on base", "Repeatedly use cheese on pizza",
+			"Repeatedly use pineapple chunks on pizza"};
+		for (int i = 0; i < steps.length; i++)
+		{
+			int pizza = steps[i][0];
+			int topping = steps[i][1];
+			show(KNIFE, 2, pizza, 13, topping, 13);
+			render();
+			assertTrue(drawn(slot(14), Color.GREEN));
+			assertTrue(drawn(slot(26), Color.MAGENTA));
+			assertTrue(texts.contains("Drag this to the marked slot"));
+			show(KNIFE, 2, pizza, 12, topping, 12, pizza, 1, topping, 1);
+			render();
+			assertTrue(drawn(slot(26), CYAN));
+			assertTrue(drawn(slot(27), CYAN));
+			assertFalse(drawn(slot(14), CYAN));
+			assertTrue(texts.contains(hints[i]));
+		}
+	}
+
+	@Test
 	public void stopsAskingToDragOnceStarted()
 	{
 		show(BOWL_WATER, 12, HOSIDIUS_SERVERY_COOKED_MEAT, 12, HOSIDIUS_SERVERY_MEATWATER, 2);
@@ -379,7 +407,9 @@ public class DrawingTest
 		render();
 		assertTrue(drawn(slot(0), Color.MAGENTA));
 		assertTrue(drawn(slot(14), CYAN));
-		show(KNIFE, 1, HOSIDIUS_SERVERY_PLAIN_PIZZA, 13, HOSIDIUS_SERVERY_PINEAPPLE_CHUNKS, 13);
+		// Already started, so nothing is dragged and all of both are highlighted
+		show(KNIFE, 1, HOSIDIUS_SERVERY_PLAIN_PIZZA, 13, HOSIDIUS_SERVERY_PINEAPPLE_CHUNKS, 13,
+			HOSIDIUS_SERVERY_PINEAPPLE_PIZZA, 1);
 		render();
 		assertTrue(drawn(slot(1), CYAN));
 		assertTrue(drawn(slot(14), Color.GREEN));
