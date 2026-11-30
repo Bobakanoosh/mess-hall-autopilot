@@ -58,7 +58,7 @@ class MessHallAutopilotOverlay extends Overlay
 		}
 		for (TileObject obj : plugin.getObjects(state.objectId))
 		{
-			highlightObject(graphics, obj, state.hint(), config.currentStepColor());
+			highlightObject(graphics, obj, objectText(state), config.currentStepColor());
 		}
 		highlightServeryIngredient(graphics, state.cupboardItem);
 		if (!highlightPair(graphics, state))
@@ -67,6 +67,19 @@ class MessHallAutopilotOverlay extends Overlay
 			highlightInventoryItems(graphics, state.objectId == -1 ? state.hint() : null, state.inventoryItems);
 		}
 		return null;
+	}
+
+	/** What to write above the object for a step. */
+	private String objectText(MessState state)
+	{
+		String label = state.takeLabel(plugin.getTakeAmount());
+		if (label == null)
+		{
+			return state.hint();
+		}
+		// An open cupboard shows the amount itself, and this would be drawn over it
+		Widget cupboard = client.getWidget(InterfaceID.HosidiusServery.ITEMS);
+		return cupboard == null || cupboard.isHidden() ? label : null;
 	}
 
 	private void highlightObject(Graphics2D graphics, TileObject obj, String hint, Color color)

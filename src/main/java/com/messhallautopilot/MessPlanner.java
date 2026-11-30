@@ -214,10 +214,11 @@ class MessPlanner
 		return Math.max(1, (INVENTORY_SIZE - blocked) / 2);
 	}
 
-	/** How many to take from the cupboard for a step, or 0 if the step does not involve one. */
+	/** How many to take from a station for a step, or 0 if the step does not take anything. */
 	int takeAmount(MessState step)
 	{
 		int needed;
+		int free = INVENTORY_SIZE - items.values().stream().mapToInt(Integer::intValue).sum();
 		switch (step)
 		{
 			case GET_KNIFE:
@@ -232,6 +233,13 @@ class MessPlanner
 			case GET_FLOUR:
 				needed = count(ItemID.BOWL_WATER) - count(ItemID.HOSIDIUS_SERVERY_POT_FLOUR);
 				break;
+			case GET_MEAT:
+				// Always the exact number: 50 is only for the amount typed into a cupboard
+				needed = (dish == Dish.MEAT_PIE
+					? count(ItemID.HOSIDIUS_SERVERY_PIE_SHELL)
+					: count(ItemID.BOWL_EMPTY) + count(ItemID.BOWL_WATER) + count(ItemID.HOSIDIUS_SERVERY_POTATOWATER))
+					- count(ItemID.HOSIDIUS_SERVERY_COOKED_MEAT);
+				return Math.max(1, Math.min(free, needed));
 			case GET_DISHES:
 				needed = count(ItemID.HOSIDIUS_SERVERY_PASTRY_DOUGH);
 				break;
@@ -252,7 +260,6 @@ class MessPlanner
 			default:
 				return 0;
 		}
-		int free = INVENTORY_SIZE - items.values().stream().mapToInt(Integer::intValue).sum();
 		return free <= needed ? TAKE_ALL : Math.max(1, needed);
 	}
 

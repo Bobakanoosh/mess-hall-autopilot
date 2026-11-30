@@ -284,7 +284,29 @@ public class MessPlannerTest
 		take(14, MessState.GET_BOWLS);
 		take(50, MessState.GET_FLOUR, BOWL_WATER, 14);
 		take(50, MessState.GET_DISHES, HOSIDIUS_SERVERY_PASTRY_DOUGH, 14);
-		take(0, MessState.GET_MEAT, HOSIDIUS_SERVERY_PIE_SHELL, 14);
+		take(14, MessState.GET_MEAT, HOSIDIUS_SERVERY_PIE_SHELL, 14);
+		// No more than there are shells for, or than fits
+		take(11, MessState.GET_MEAT, HOSIDIUS_SERVERY_PIE_SHELL, 11);
+		take(13, MessState.GET_MEAT, HOSIDIUS_SERVERY_PIE_SHELL, 15);
+		take(1, MessState.GET_MEAT, HOSIDIUS_SERVERY_PIE_SHELL, 28);
+	}
+
+	@Test
+	public void takeAmountsForStewMeat()
+	{
+		bars = bars(100, 300, 200);
+		take(14, MessState.GET_MEAT, BOWL_EMPTY, 14);
+		take(13, MessState.GET_MEAT, BOWL_EMPTY, 13);
+		take(14, MessState.GET_MEAT, BOWL_EMPTY, 4, BOWL_WATER, 10);
+		take(9, MessState.GET_MEAT, HOSIDIUS_SERVERY_POTATOWATER, 9);
+	}
+
+	@Test
+	public void spareCookedMeatIsTakenIntoAccount()
+	{
+		inv(HOSIDIUS_SERVERY_MEAT_PIE, 13, HOSIDIUS_SERVERY_COOKED_MEAT, 1);
+		inv(HOSIDIUS_SERVERY_COOKED_MEAT, 1);
+		take(12, MessState.GET_MEAT, HOSIDIUS_SERVERY_COOKED_MEAT, 1, HOSIDIUS_SERVERY_PIE_SHELL, 13);
 	}
 
 	@Test

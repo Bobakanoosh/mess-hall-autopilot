@@ -230,6 +230,60 @@ public class DrawingTest
 	}
 
 	@Test
+	public void stationShowsAmountAndItem()
+	{
+		addObject(ObjectID.HOSIDIUS_SERVERY_CUPBOARD_UTENSILS, UTENSILS);
+		addObject(ObjectID.HOSIDIUS_SERVERY_MEAT, MEAT);
+		render();
+		// Text and shadow, over the current station only
+		assertEquals(List.of("14 bowls", "14 bowls"), texts);
+		show(BOWL_EMPTY, 14);
+		render();
+		assertEquals(List.of("14 meat", "14 meat"), texts);
+	}
+
+	@Test
+	public void stationAmountIsNotDrawnOverTheOpenCupboard()
+	{
+		addObject(ObjectID.HOSIDIUS_SERVERY_CUPBOARD_UTENSILS, UTENSILS);
+		Widget cupboard = cupboard(widget(BOWL_EMPTY, new Rectangle(200, 300, 36, 32)));
+		render();
+		assertEquals(List.of("Take 14", "Take 14"), texts);
+		when(cupboard.isHidden()).thenReturn(true);
+		render();
+		assertEquals(List.of("14 bowls", "14 bowls"), texts);
+	}
+
+	@Test
+	public void takeLabels()
+	{
+		String[][] labels = {
+			{"GET_KNIFE", "1 knife", "2 knives"},
+			{"GET_BOWLS", "1 bowl", "2 bowls"},
+			{"GET_FLOUR", "1 flour", "2 flour"},
+			{"GET_MEAT", "1 meat", "2 meat"},
+			{"GET_DISHES", "1 pie dish", "2 pie dishes"},
+			{"GET_POTATO", "1 potato", "2 potatoes"},
+			{"GET_TOMATO", "1 tomato", "2 tomatoes"},
+			{"GET_CHEESE", "1 cheese", "2 cheese"},
+			{"GET_PINEAPPLE", "1 pineapple", "2 pineapples"},
+		};
+		List<String> covered = new ArrayList<>();
+		for (String[] l : labels)
+		{
+			assertEquals(l[1], MessState.valueOf(l[0]).takeLabel(1));
+			assertEquals(l[2], MessState.valueOf(l[0]).takeLabel(2));
+			covered.add(l[0]);
+		}
+		// Every step that takes something has a label, and no other step does
+		for (MessState s : MessState.values())
+		{
+			assertEquals(s.name(), s.name().startsWith("GET_"), covered.contains(s.name()));
+			assertEquals(s.name(), covered.contains(s.name()), s.takeLabel(1) != null);
+		}
+	}
+
+	@Test
 	public void cupboardItemShowsAmount()
 	{
 		Rectangle bowl = new Rectangle(200, 300, 36, 32);
@@ -441,9 +495,9 @@ public class DrawingTest
 	@Test
 	public void panelOmitsAmountsForOtherSteps()
 	{
-		show(BOWL_EMPTY, 14);
+		show(BOWL_EMPTY, 14, HOSIDIUS_SERVERY_COOKED_MEAT, 14);
 		String text = panelText();
-		assertTrue(text, text.contains("Take raw meat"));
+		assertTrue(text, text.contains("Fill the bowls"));
 		assertFalse(text, text.contains("(0)"));
 	}
 
