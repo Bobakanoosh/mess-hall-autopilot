@@ -80,6 +80,12 @@ enum MessState
 				return "Repeatedly use meat on bowl";
 			case ADD_POTATO:
 				return "Repeatedly use potato on bowl";
+			case ADD_TOMATO:
+				return "Repeatedly use tomato on base";
+			case ADD_CHEESE:
+				return "Repeatedly use cheese on pizza";
+			case COMBINE_PIZZA:
+				return "Repeatedly use pineapple chunks on pizza";
 			default:
 				return null;
 		}
@@ -142,6 +148,12 @@ enum MessState
 			case ADD_MEAT_TO_POTATO:
 			case ADD_POTATO:
 				return ItemID.HOSIDIUS_SERVERY_UNCOOKED_STEW;
+			case ADD_TOMATO:
+				return ItemID.HOSIDIUS_SERVERY_INCOMPLETE_PIZZA;
+			case ADD_CHEESE:
+				return ItemID.HOSIDIUS_SERVERY_UNCOOKED_PIZZA;
+			case COMBINE_PIZZA:
+				return ItemID.HOSIDIUS_SERVERY_PINEAPPLE_PIZZA;
 			default:
 				return -1;
 		}
