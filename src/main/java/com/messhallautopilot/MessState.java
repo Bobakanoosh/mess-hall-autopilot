@@ -85,6 +85,45 @@ enum MessState
 		}
 	}
 
+	/** An amount of what this step takes from a station, e.g. "14 bowls". Null for other steps. */
+	String takeLabel(int amount)
+	{
+		String item;
+		switch (this)
+		{
+			case GET_KNIFE:
+				item = amount == 1 ? "knife" : "knives";
+				break;
+			case GET_BOWLS:
+				item = amount == 1 ? "bowl" : "bowls";
+				break;
+			case GET_FLOUR:
+				item = "flour";
+				break;
+			case GET_MEAT:
+				item = "meat";
+				break;
+			case GET_DISHES:
+				item = amount == 1 ? "pie dish" : "pie dishes";
+				break;
+			case GET_POTATO:
+				item = amount == 1 ? "potato" : "potatoes";
+				break;
+			case GET_TOMATO:
+				item = amount == 1 ? "tomato" : "tomatoes";
+				break;
+			case GET_CHEESE:
+				item = "cheese";
+				break;
+			case GET_PINEAPPLE:
+				item = amount == 1 ? "pineapple" : "pineapples";
+				break;
+			default:
+				return null;
+		}
+		return amount + " " + item;
+	}
+
 	/** What repeatedly combining two inventory items makes, or -1 for other steps. */
 	int repeatProduct()
 	{

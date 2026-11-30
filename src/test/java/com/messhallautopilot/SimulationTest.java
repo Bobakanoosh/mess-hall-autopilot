@@ -76,7 +76,7 @@ public class SimulationTest
 				}
 				break;
 			case GET_MEAT:
-				take(HOSIDIUS_SERVERY_RAW_MEAT, 14);
+				take(HOSIDIUS_SERVERY_RAW_MEAT, amount);
 				break;
 			case FILL_BOWLS:
 				combineOne(BOWL_EMPTY, BOWL_WATER);
